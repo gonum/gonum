@@ -77,6 +77,27 @@ absum_tail: // do {
 	INCQ  AX             // i++
 	LOOP  absum_tail     // } while --CX > 0
 
-absum_end: // return p_sum_0
+absum_end:
+	UCOMISD X0, X0
+	JP      absum_rescan
+
+absum_return: // return p_sum_0
 	MOVSD X0, sum+24(FP)
 	RET
+
+// Adding or subtracting an infinite input to an infinite partial sum can
+// produce NaN. Recompute with absolute values, preserving any input NaN.
+absum_rescan:
+	MOVQ    x_base+0(FP), SI
+	MOVQ    x_len+8(FP), CX
+	PXOR    X0, X0
+	PCMPEQL X1, X1
+	PSRLQ   $1, X1
+
+absum_rescan_loop:
+	MOVSD (SI), X2
+	ANDPD X1, X2
+	ADDSD X2, X0
+	ADDQ  $8, SI
+	LOOP  absum_rescan_loop
+	JMP   absum_return

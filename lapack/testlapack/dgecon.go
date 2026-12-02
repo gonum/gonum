@@ -10,6 +10,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"gonum.org/v1/gonum/blas"
+	"gonum.org/v1/gonum/blas/blas64"
 	"gonum.org/v1/gonum/floats"
 	"gonum.org/v1/gonum/lapack"
 )
@@ -86,6 +88,25 @@ func dgeconTest(t *testing.T, impl Dgeconer, rnd *rand.Rand, n, lda int) {
 		if ratio >= ratioThresh {
 			t.Errorf("%v: unexpected value of rcond; got=%v, want=%v (ratio=%v)",
 				name, rcondGot, rcondWant, ratio)
+		}
+
+		if n > 0 {
+			// Recover rcond from the vector used to estimate the inverse norm.
+			v := work[n : 2*n]
+			bv := work[:n]
+			copy(bv, v)
+			bi := blas64.Implementation()
+			if norm == lapack.MaxColumnSum {
+				bi.Dtrmv(blas.Upper, blas.NoTrans, blas.NonUnit, n, aFac, lda, bv, 1)
+				bi.Dtrmv(blas.Lower, blas.NoTrans, blas.Unit, n, aFac, lda, bv, 1)
+			} else {
+				bi.Dtrmv(blas.Lower, blas.Trans, blas.Unit, n, aFac, lda, bv, 1)
+				bi.Dtrmv(blas.Upper, blas.Trans, blas.NonUnit, n, aFac, lda, bv, 1)
+			}
+			want := floats.Norm(bv, 1) / floats.Norm(v, 1) / aNorm
+			if !(math.Abs(rcondGot-want) <= float64(n)*dlamchP) {
+				t.Errorf("%v: rcond=%v disagrees with estimate from work vector %v", name, rcondGot, want)
+			}
 		}
 
 		// Check for corner-case values of anorm.

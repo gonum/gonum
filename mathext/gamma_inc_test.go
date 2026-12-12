@@ -7,6 +7,8 @@ package mathext
 import (
 	"math"
 	"testing"
+
+	"gonum.org/v1/gonum/floats/scalar"
 )
 
 func TestGammaIncReg(t *testing.T) {
@@ -104,6 +106,23 @@ func TestGammaIncRegInv(t *testing.T) {
 	} {
 		if got := GammaIncRegInv(test.a, test.x); math.Abs(got-test.want) > 1e-10 {
 			t.Errorf("test %d GammaIncRegInv(%g, %g) failed: got %g want %g", i, test.a, test.x, got, test.want)
+		}
+	}
+}
+
+func TestGammaIncRegInvLowerTail(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		a, y, want float64
+	}{
+		// Results computed using scipy.special.gammaincinv.
+		{0.5, 1e-12, 7.853981633974466e-25},
+		{0.1, 1e-6, 6.073048362408003e-61},
+		{0.5, 1e-4, 7.853981675097846e-9},
+	} {
+		got := GammaIncRegInv(test.a, test.y)
+		if !scalar.EqualWithinRel(got, test.want, 1e-12) {
+			t.Errorf("GammaIncRegInv(%g, %g) = %g, want %g", test.a, test.y, got, test.want)
 		}
 	}
 }

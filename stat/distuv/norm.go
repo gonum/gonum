@@ -224,7 +224,7 @@ func (Normal) SuffStat(suffStat, samples, weights []float64) (nSamples float64) 
 
 // Survival returns the survival function (complementary CDF) at x.
 func (n Normal) Survival(x float64) float64 {
-	return 0.5 * (1 - math.Erf((x-n.Mu)/(n.Sigma*math.Sqrt2)))
+	return 0.5 * math.Erfc((x-n.Mu)/(n.Sigma*math.Sqrt2))
 }
 
 // setParameters modifies the parameters of the distribution.

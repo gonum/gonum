@@ -107,7 +107,9 @@ func TestBinomialCDF(t *testing.T) {
 		}
 		got = b.Survival(tt.k)
 		want := 1 - tt.want
-		if !scalar.EqualWithinRel(got, want, tol) {
+		// The tabulated CDF loses relative precision when it is close to one.
+		// Small survival probabilities are checked independently in TestSurvivalUpperTail.
+		if !scalar.EqualWithinAbsOrRel(got, want, tol, tol) {
 			t.Errorf("test-%d: got=%e. want=%e\n", i, got, tt.want)
 		}
 	}

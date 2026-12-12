@@ -134,3 +134,42 @@ func TestUniformScoreInput(t *testing.T) {
 		}
 	}
 }
+
+func TestUniformWideSupport(t *testing.T) {
+	t.Parallel()
+	u := Uniform{Min: -1e308, Max: 1e308, Src: rand.NewPCG(1, 2)}
+	// The support is symmetric; quarters of its width land at these values
+	// even though the full width 2e308 is larger than MaxFloat64.
+	for _, test := range []struct{ x, p float64 }{
+		{-1e308, 0}, {-5e307, 0.25}, {0, 0.5}, {5e307, 0.75}, {1e308, 1},
+	} {
+		if got := u.CDF(test.x); got != test.p {
+			t.Errorf("CDF(%g) = %g; want %g", test.x, got, test.p)
+		}
+		if got := u.Survival(test.x); got != 1-test.p {
+			t.Errorf("Survival(%g) = %g; want %g", test.x, got, 1-test.p)
+		}
+		if got := u.Quantile(test.p); got != test.x {
+			t.Errorf("Quantile(%g) = %g; want %g", test.p, got, test.x)
+		}
+	}
+	for range 100 {
+		x := u.Rand()
+		if math.IsNaN(x) || x < u.Min || x > u.Max {
+			t.Fatalf("Rand() = %g, outside [%g, %g]", x, u.Min, u.Max)
+		}
+	}
+
+	for _, test := range []struct{ min, max, midpoint float64 }{
+		{1e308, 1.7e308, 1.35e308},
+		{-1.7e308, -1e308, -1.35e308},
+	} {
+		u := Uniform{Min: test.min, Max: test.max}
+		if got := u.Mean(); !scalar.EqualWithinRel(got, test.midpoint, 1e-15) {
+			t.Errorf("%+v Mean() = %g; want %g", u, got, test.midpoint)
+		}
+		if got := u.Median(); !scalar.EqualWithinRel(got, test.midpoint, 1e-15) {
+			t.Errorf("%+v Median() = %g; want %g", u, got, test.midpoint)
+		}
+	}
+}

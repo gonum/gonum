@@ -50,6 +50,16 @@ func (s StudentsT) CDF(x float64) float64 {
 	if y == 0 {
 		return 0.5
 	}
+	if y*y < s.Nu {
+		// Near the center, P(0 < T < |y|) = 0.5 * I_u(1/2, nu/2) with
+		// u = y^2/(y^2 + nu). Computing it as 0.5 - P(T > |y|) loses the
+		// digits: nu/(y^2 + nu) rounds to 1 for a small y.
+		c := s.center(y)
+		if y > 0 {
+			return 0.5 + c
+		}
+		return 0.5 - c
+	}
 	// For t > 0
 	// F(y) = 1 - 0.5 * I_t(y)(nu/2, 1/2)
 	// t(y) = nu/(y^2 + nu)
@@ -59,6 +69,11 @@ func (s StudentsT) CDF(x float64) float64 {
 		return 1 - 0.5*mathext.RegIncBeta(0.5*s.Nu, 0.5, t)
 	}
 	return 0.5 * mathext.RegIncBeta(s.Nu/2, 0.5, t)
+}
+
+// center returns P(0 < T < |y|) for the standardized y.
+func (s StudentsT) center(y float64) float64 {
+	return 0.5 * mathext.RegIncBeta(0.5, s.Nu/2, y*y/(y*y+s.Nu))
 }
 
 // LogProb computes the natural logarithm of the value of the probability
@@ -135,6 +150,13 @@ func (s StudentsT) Survival(x float64) float64 {
 	y := (x - s.Mu) / s.Sigma
 	if y == 0 {
 		return 0.5
+	}
+	if y*y < s.Nu {
+		c := s.center(y)
+		if y > 0 {
+			return 0.5 - c
+		}
+		return 0.5 + c
 	}
 	// For t > 0
 	// F(y) = 1 - 0.5 * I_t(y)(nu/2, 1/2)

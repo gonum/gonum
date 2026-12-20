@@ -5,6 +5,8 @@
 package topo
 
 import (
+	"iter"
+
 	"gonum.org/v1/gonum/graph"
 	"gonum.org/v1/gonum/graph/internal/set"
 	"gonum.org/v1/gonum/graph/iterator"
@@ -24,17 +26,38 @@ type johnson struct {
 
 	stack []graph.Node
 
-	result [][]graph.Node
+	yield func([]graph.Node) bool
+	done  bool
 }
 
 // DirectedCyclesIn returns the set of elementary cycles in the graph g.
 func DirectedCyclesIn(g graph.Directed) [][]graph.Node {
-	jg := johnsonGraphFrom(g)
-	j := johnson{
-		adjacent: jg,
-		b:        make([]set.Ints[int], len(jg.orig)),
-		blocked:  make([]bool, len(jg.orig)),
+	var cycles [][]graph.Node
+	for c := range DirectedCyclesSeq(g) {
+		cycles = append(cycles, c)
 	}
+	return cycles
+}
+
+// DirectedCyclesSeq returns an iterator over the elementary cycles in
+// the graph g. Cycles are found as the iteration proceeds, so stopping
+// early avoids the cost of finding the rest. Each yielded cycle is a new
+// slice that starts and ends with the same node.
+func DirectedCyclesSeq(g graph.Directed) iter.Seq[[]graph.Node] {
+	return func(yield func([]graph.Node) bool) {
+		jg := johnsonGraphFrom(g)
+		j := johnson{
+			adjacent: jg,
+			b:        make([]set.Ints[int], len(jg.orig)),
+			blocked:  make([]bool, len(jg.orig)),
+			yield:    yield,
+		}
+		j.run()
+	}
+}
+
+// run is the main loop of the algorithm.
+func (j *johnson) run() {
 
 	// len(j.nodes) is the order of g.
 	for j.s < len(j.adjacent.orig)-1 {
@@ -62,10 +85,11 @@ func DirectedCyclesIn(g graph.Directed) [][]graph.Node {
 		}
 		//L3:
 		_ = j.circuit(j.s)
+		if j.done {
+			return
+		}
 		j.s++
 	}
-
-	return j.result
 }
 
 // circuit is the CIRCUIT sub-procedure in the paper.
@@ -83,11 +107,17 @@ func (j *johnson) circuit(v int) bool {
 			r := make([]graph.Node, len(j.stack)+1)
 			copy(r, j.stack)
 			r[len(r)-1] = j.adjacent.orig[j.s]
-			j.result = append(j.result, r)
+			if !j.yield(r) {
+				j.done = true
+				return true
+			}
 			f = true
 		} else if !j.blocked[w] {
 			if j.circuit(w) {
 				f = true
+			}
+			if j.done {
+				return true
 			}
 		}
 	}

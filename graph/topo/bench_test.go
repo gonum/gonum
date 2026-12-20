@@ -104,6 +104,48 @@ func BenchmarkDirectedCyclesInGnp_10_half(b *testing.B) {
 	benchmarkDirectedCyclesIn(b, gnpDirected_10_half)
 }
 
+func benchmarkDirectedCyclesSeq(b *testing.B, g graph.Directed, limit int) {
+	for i := 0; i < b.N; i++ {
+		n := 0
+		for range DirectedCyclesSeq(g) {
+			n++
+			if n == limit {
+				break
+			}
+		}
+		if n == 0 {
+			b.Fatal("unexpected zero-sized cycles set")
+		}
+	}
+}
+
+func BenchmarkDirectedCyclesSeqGnp_10_half(b *testing.B) {
+	benchmarkDirectedCyclesSeq(b, gnpDirected_10_half, -1)
+}
+
+// The complete digraph on 20 nodes has more than 10^17 elementary
+// cycles, so these benchmarks only finish because iteration stops early.
+var completeDirected_20 = completeDirected(20)
+
+func completeDirected(n int) graph.Directed {
+	g := simple.NewDirectedGraph()
+	for u := 0; u < n; u++ {
+		for v := 0; v < n; v++ {
+			if u != v {
+				g.SetEdge(simple.Edge{F: simple.Node(u), T: simple.Node(v)})
+			}
+		}
+	}
+	return g
+}
+
+func BenchmarkDirectedCyclesSeqComplete_20_first1(b *testing.B) {
+	benchmarkDirectedCyclesSeq(b, completeDirected_20, 1)
+}
+func BenchmarkDirectedCyclesSeqComplete_20_first1000(b *testing.B) {
+	benchmarkDirectedCyclesSeq(b, completeDirected_20, 1000)
+}
+
 func benchmarkUndirectedCyclesIn(b *testing.B, g graph.Undirected) {
 	for i := 0; i < b.N; i++ {
 		if len(UndirectedCyclesIn(g)) == 0 {

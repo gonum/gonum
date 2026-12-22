@@ -44,6 +44,22 @@ func TestLegendre(t *testing.T) {
 	}
 }
 
+func TestLegendrePolynomialExact(t *testing.T) {
+	t.Parallel()
+	// An n-point Gauss-Legendre rule integrates polynomials of degree
+	// up to 2n-1 exactly. Check every even degree for each tabulated n.
+	for n := 1; n <= 101; n++ {
+		for d := 0; d < 2*n; d += 2 {
+			f := func(x float64) float64 { return math.Pow(x, float64(d)) }
+			got := Fixed(f, -1, 1, n, Legendre{}, 0)
+			want := 2 / float64(d+1)
+			if !scalar.EqualWithinAbsOrRel(got, want, 1e-14, 1e-14) {
+				t.Errorf("unexpected integral of x^%d for n = %d: got:%v want:%v", d, n, got, want)
+			}
+		}
+	}
+}
+
 func TestLegendreSingle(t *testing.T) {
 	t.Parallel()
 	for c, test := range []struct {

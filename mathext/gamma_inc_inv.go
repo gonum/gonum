@@ -39,6 +39,16 @@ func gammaIncRegInv(a, y float64) float64 {
 		return cephes.IgamI(a, 1-y)
 	}
 
+	if a < 1 {
+		// Near zero, the absolute tolerance of falsePosition can exceed
+		// the root. Inverting the series for P(a,x) (DLMF 8.7.1) gives
+		// x = t (1 + t/(a+1) + O(t²)) for t = (y Γ(a+1))^(1/a).
+		t := math.Pow(y*math.Gamma(a+1), 1/a)
+		if t*t < machEp {
+			return t * (1 + t/(a+1))
+		}
+	}
+
 	lo := 0.0
 	flo := -y
 	hi := cephes.IgamI(a, 0.75)

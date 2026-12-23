@@ -28,7 +28,11 @@ func (u Uniform) CDF(x float64) float64 {
 	if x > u.Max {
 		return 1
 	}
-	return (x - u.Min) / (u.Max - u.Min)
+	w := u.Max - u.Min
+	if u.widthOverflows(w) {
+		return (x/2 - u.Min/2) / (u.Max/2 - u.Min/2)
+	}
+	return (x - u.Min) / w
 }
 
 // Uniform doesn't have any of the DLogProbD? because the derivative is 0 everywhere
@@ -74,12 +78,16 @@ func (u Uniform) parameters(p []Parameter) []Parameter {
 
 // Mean returns the mean of the probability distribution.
 func (u Uniform) Mean() float64 {
-	return (u.Max + u.Min) / 2
+	sum := u.Max + u.Min
+	if math.IsInf(sum, 0) {
+		return u.Max/2 + u.Min/2
+	}
+	return sum / 2
 }
 
 // Median returns the median of the probability distribution.
 func (u Uniform) Median() float64 {
-	return (u.Max + u.Min) / 2
+	return u.Mean()
 }
 
 // Uniform doesn't have a mode because it's any value in the distribution
@@ -105,7 +113,22 @@ func (u Uniform) Quantile(p float64) float64 {
 	if p < 0 || p > 1 {
 		panic(badPercentile)
 	}
-	return p*(u.Max-u.Min) + u.Min
+	return u.interpolate(p)
+}
+
+// widthOverflows reports whether subtracting two finite bounds overflowed.
+func (u Uniform) widthOverflows(w float64) bool {
+	return math.IsInf(w, 1) && !math.IsInf(u.Min, 0) && !math.IsInf(u.Max, 0)
+}
+
+func (u Uniform) interpolate(p float64) float64 {
+	w := u.Max - u.Min
+	if u.widthOverflows(w) {
+		// The bounds have opposite signs, so the two scaled terms can be
+		// added without overflowing.
+		return (1-p)*u.Min + p*u.Max
+	}
+	return p*w + u.Min
 }
 
 // Rand returns a random sample drawn from the distribution.
@@ -116,7 +139,7 @@ func (u Uniform) Rand() float64 {
 	} else {
 		rnd = rand.New(u.Src).Float64()
 	}
-	return rnd*(u.Max-u.Min) + u.Min
+	return u.interpolate(rnd)
 }
 
 // Score returns the score function with respect to the parameters of the
@@ -185,7 +208,11 @@ func (u Uniform) Survival(x float64) float64 {
 	if x > u.Max {
 		return 0
 	}
-	return (u.Max - x) / (u.Max - u.Min)
+	w := u.Max - u.Min
+	if u.widthOverflows(w) {
+		return (u.Max/2 - x/2) / (u.Max/2 - u.Min/2)
+	}
+	return (u.Max - x) / w
 }
 
 // setParameters modifies the parameters of the distribution.

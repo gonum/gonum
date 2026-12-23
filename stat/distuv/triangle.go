@@ -230,7 +230,18 @@ func (t Triangle) StdDev() float64 {
 
 // Survival returns the survival function (complementary CDF) at x.
 func (t Triangle) Survival(x float64) float64 {
-	return 1 - t.CDF(x)
+	switch {
+	case x <= t.a:
+		return 1
+	case x <= t.c:
+		d := x - t.a
+		return 1 - (d*d)/((t.b-t.a)*(t.c-t.a))
+	case x < t.b:
+		d := t.b - x
+		return (d * d) / ((t.b - t.a) * (t.b - t.c))
+	default:
+		return 0
+	}
 }
 
 // parameters returns the parameters of the distribution.

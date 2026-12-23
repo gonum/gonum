@@ -103,7 +103,7 @@ func (l LogNormal) StdDev() float64 {
 
 // Survival returns the survival function (complementary CDF) at x.
 func (l LogNormal) Survival(x float64) float64 {
-	return 0.5 * (1 - math.Erf((math.Log(x)-l.Mu)/(math.Sqrt2*l.Sigma)))
+	return 0.5 * math.Erfc((math.Log(x)-l.Mu)/(math.Sqrt2*l.Sigma))
 }
 
 // Variance returns the variance of the probability distribution.

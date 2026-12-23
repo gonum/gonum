@@ -109,7 +109,7 @@ func (g GumbelRight) StdDev() float64 {
 
 // Survival returns the survival function (complementary CDF) at x.
 func (g GumbelRight) Survival(x float64) float64 {
-	return 1 - g.CDF(x)
+	return -math.Expm1(-math.Exp(-(x - g.Mu) / g.Beta))
 }
 
 // Variance returns the variance of the probability distribution.

@@ -5,14 +5,42 @@
 package lp
 
 import (
+	"math"
 	"math/rand/v2"
 	"testing"
 
+	"gonum.org/v1/gonum/floats"
 	"gonum.org/v1/gonum/floats/scalar"
 	"gonum.org/v1/gonum/mat"
 )
 
 const convergenceTol = 1e-10
+
+func TestSimplexDegeneratePhaseI(t *testing.T) {
+	// Four times the first equation minus the second gives x₂ + 5x₃ = 0.
+	// Thus (1000, 0, 0) is the only nonnegative solution. Rounding when
+	// replacing the artificial variable used to reject both possible bases.
+	a := mat.NewDense(2, 3, []float64{
+		1, 1, 2,
+		4, 3, 3,
+	})
+	b := []float64{1000, 4000}
+	c := []float64{1, 1, 1}
+	opt, x, err := Simplex(c, a, b, convergenceTol, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !floats.EqualApprox(x, []float64{1000, 0, 0}, convergenceTol) || !scalar.EqualWithinAbs(opt, 1000, convergenceTol) {
+		t.Errorf("unexpected solution: opt=%v x=%v", opt, x)
+	}
+
+	// Increase the second right-hand side by two ULPs. Now x₂ + 5x₃
+	// must be negative, so relaxing the feasibility tolerance is unsafe.
+	b[1] = math.Nextafter(math.Nextafter(b[1], math.Inf(1)), math.Inf(1))
+	if _, _, err := Simplex(c, a, b, convergenceTol, nil); err != ErrInfeasible {
+		t.Errorf("expected ErrInfeasible, got %v", err)
+	}
+}
 
 func TestSimplex(t *testing.T) {
 	t.Parallel()

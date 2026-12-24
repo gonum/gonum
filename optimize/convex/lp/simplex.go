@@ -155,7 +155,7 @@ func simplex(initialBasic []int, c []float64, A mat.Matrix, b []float64, tol flo
 		ab = mat.NewDense(m, len(initialBasic), nil)
 		extractColumns(ab, A, initialBasic)
 		xb = make([]float64, m)
-		err = initializeFromBasic(xb, ab, b)
+		err = initializeFromBasic(xb, ab, b, false)
 		if err != nil {
 			panic(err)
 		}
@@ -449,28 +449,38 @@ func verifyInputs(initialBasic []int, c []float64, A mat.Matrix, b []float64) er
 // the x values at that location. These are stored into xb.
 //
 // If the columns of A are not linearly independent or if the initial set is not
-// feasible, an error is returned.
-func initializeFromBasic(xb []float64, ab *mat.Dense, b []float64) error {
+// feasible, an error is returned. If refine is true, a nearly feasible
+// solution is refined once before rejecting it.
+func initializeFromBasic(xb []float64, ab *mat.Dense, b []float64, refine bool) error {
 	m, _ := ab.Dims()
 	if len(xb) != m {
 		panic("simplex: bad xb length")
 	}
 	xbMat := mat.NewVecDense(m, xb)
 
-	err := xbMat.SolveVec(ab, mat.NewVecDense(m, b))
-	if err != nil {
+	rhs := mat.NewVecDense(m, b)
+	var lu mat.LU
+	lu.Factorize(ab)
+	if err := lu.SolveVecTo(xbMat, false, rhs); err != nil {
 		return errors.New("lp: subcolumns of A for supplied initial basic singular")
 	}
 	// The solve ensures that the equality constraints are met (ab * xb = b).
 	// Thus, the solution is feasible if and only if all of the x's are positive.
-	allPos := true
-	for _, v := range xb {
-		if v < -initPosTol {
-			allPos = false
-			break
+	minX := floats.Min(xb)
+	if refine && minX < -initPosTol && minX >= -phaseIZeroTol {
+		// When pivoting out a zero artificial variable, roundoff can make
+		// a basic variable slightly negative. Solve for the correction
+		// ab * δ = b - ab * xb, reusing the factorization.
+		var residual, delta mat.VecDense
+		residual.MulVec(ab, xbMat)
+		residual.SubVec(rhs, &residual)
+		if err := lu.SolveVecTo(&delta, false, &residual); err != nil {
+			return err
 		}
+		xbMat.AddVec(xbMat, &delta)
+		minX = floats.Min(xb)
 	}
-	if !allPos {
+	if minX < -initPosTol {
 		return errors.New("lp: supplied subcolumns not a feasible solution")
 	}
 	return nil
@@ -507,7 +517,7 @@ func findInitialBasic(A mat.Matrix, b []float64) ([]int, *mat.Dense, []float64, 
 	ab := mat.NewDense(m, len(basicIdxs), nil)
 	extractColumns(ab, A, basicIdxs)
 	xb := make([]float64, m)
-	err := initializeFromBasic(xb, ab, b)
+	err := initializeFromBasic(xb, ab, b, false)
 	if err == nil {
 		return basicIdxs, ab, xb, nil
 	}
@@ -604,7 +614,7 @@ func findInitialBasic(A mat.Matrix, b []float64) ([]int, *mat.Dense, []float64, 
 			extractColumns(ab, A, newBasic)
 			set = true
 		}
-		err := initializeFromBasic(xb, ab, b)
+		err := initializeFromBasic(xb, ab, b, true)
 		if err == nil {
 			return newBasic, ab, xb, nil
 		}

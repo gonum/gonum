@@ -85,6 +85,49 @@ func TestNew(t *testing.T) {
 	}
 }
 
+func TestNewDuplicates(t *testing.T) {
+	const copies = 4
+	for _, n := range []int{2, 3, 4, 20, 100} {
+		for _, effort := range []int{0, 2, 5} {
+			for seed := range uint64(10) {
+				data := make([]Comparable, n)
+				for i := range data {
+					data[i] = labeled{Point: Point{float64(i / copies)}, id: i}
+				}
+				tree, err := New(data, effort, rand.NewPCG(seed, seed))
+				if err != nil {
+					t.Errorf("unexpected error for n=%d effort=%d seed=%d: %v", n, effort, seed, err)
+					continue
+				}
+				if !tree.Root.isVPTree() {
+					t.Errorf("tree for n=%d effort=%d seed=%d is not vp-tree", n, effort, seed)
+				}
+				count := make([]int, n)
+				tree.Do(func(c Comparable, _ int) bool {
+					count[c.(labeled).id]++
+					return false
+				})
+				for id, got := range count {
+					if got != 1 {
+						t.Errorf("unexpected count of point %d in tree for n=%d effort=%d seed=%d: got:%d want:1",
+							id, n, effort, seed, got)
+					}
+				}
+			}
+		}
+	}
+}
+
+// labeled is a point that can be distinguished from others at the same position.
+type labeled struct {
+	Point
+	id int
+}
+
+func (p labeled) Distance(c Comparable) float64 {
+	return p.Point.Distance(c.(labeled).Point)
+}
+
 type compFn func(v, radius float64) bool
 
 func closer(v, radius float64) bool  { return v <= radius }

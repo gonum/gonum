@@ -113,39 +113,45 @@ func (b *builder) build(s []Comparable, effort int) *Node {
 		}
 		return &Node{Point: s[0]}
 	}
-	n := Node{Point: b.selectVantage(s, effort)}
-	radius, closer, further := b.partition(n.Point, s)
+	// Hold the vantage point at the start of s so that it is not
+	// confused with other points that are at zero distance from it.
+	v := b.selectVantage(s, effort)
+	s[0], s[v] = s[v], s[0]
+	n := Node{Point: s[0]}
+	radius, closer, further := b.partition(s)
 	n.Radius = radius
 	n.Closer = b.build(closer, effort)
 	n.Further = b.build(further, effort)
 	return &n
 }
 
-func (b *builder) selectVantage(s []Comparable, effort int) Comparable {
+// selectVantage returns the index in s of the chosen vantage point. The order
+// of elements in s may be altered.
+func (b *builder) selectVantage(s []Comparable, effort int) int {
 	if effort <= 1 {
-		return s[b.intn(len(s))]
+		return b.intn(len(s))
 	}
 	if effort > len(s) {
 		effort = len(s)
 	}
-	var best Comparable
+	best := -1
 	bestVar := -1.0
 	b.work = b.work[:effort]
 	choices := b.random(effort, s)
-	for _, p := range choices {
-		for i, q := range choices {
+	for i, p := range choices {
+		for j, q := range choices {
 			d := p.Distance(q)
 			if math.IsInf(d, 0) {
 				panic(pointAtInfinity)
 			}
-			b.work[i] = d
+			b.work[j] = d
 		}
 		variance := stat.Variance(b.work, nil)
 		if variance > bestVar {
-			best, bestVar = p, variance
+			best, bestVar = i, variance
 		}
 	}
-	if best == nil {
+	if best == -1 {
 		// This should never be reached.
 		panic("vptree: could not find vantage point")
 	}
@@ -160,16 +166,19 @@ func (b *builder) random(n int, s []Comparable) []Comparable {
 	return s[:n]
 }
 
-func (b *builder) partition(v Comparable, s []Comparable) (radius float64, closer, further []Comparable) {
+// partition partitions the elements of s after the first by their distance from
+// the first, which is the vantage point. The length of s must be at least two.
+func (b *builder) partition(s []Comparable) (radius float64, closer, further []Comparable) {
 	b.work = b.work[:len(s)]
-	for i, p := range s {
-		d := v.Distance(p)
+	b.work[0] = 0
+	for i, p := range s[1:] {
+		d := s[0].Distance(p)
 		if math.IsInf(d, 0) {
 			panic(pointAtInfinity)
 		}
-		b.work[i] = d
+		b.work[i+1] = d
 	}
-	sort.Sort(byDist{dists: b.work, points: s})
+	sort.Sort(byDist{dists: b.work[1:], points: s[1:]})
 
 	// Note that this does not conform exactly to the description
 	// in the paper which specifies d(p, s) < mu for L; in cases
@@ -181,10 +190,7 @@ func (b *builder) partition(v Comparable, s []Comparable) (radius float64, close
 	// performance of the algorithm.
 	radius = b.work[len(b.work)/2]
 
-	if len(b.work) > 1 {
-		// Remove vantage if it is present.
-		closer = s[1 : len(b.work)/2]
-	}
+	closer = s[1 : len(b.work)/2]
 	further = s[len(b.work)/2:]
 	return radius, closer, further
 }

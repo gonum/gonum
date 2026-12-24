@@ -56,16 +56,19 @@ func NewDStarLite(s, t graph.Node, g graph.Graph, h path.Heuristic, m WorldModel
 
 	d := &DStarLite{
 		s: newDStarLiteNode(s),
-		t: newDStarLiteNode(t), // badKey is overwritten below.
 
 		model: m,
 
 		heuristic: h,
 	}
-	d.t.rhs = 0
-	if d.s.ID() == d.t.ID() {
-		d.s.rhs = 0
+	// The target's badKey is overwritten when it is queued below.
+	if s.ID() == t.ID() {
+		// There must only be one node for each ID.
+		d.t = d.s
+	} else {
+		d.t = newDStarLiteNode(t)
 	}
+	d.t.rhs = 0
 
 	/*
 		procedure Main()

@@ -737,7 +737,12 @@ func TestDStarLiteRandom(t *testing.T) {
 				}
 
 				goal := simple.Node(rnd.IntN(n))
-				d := NewDStarLite(simple.Node(rnd.IntN(n)), goal, g, heuristic, simple.NewWeightedDirectedGraph(0, math.Inf(1)))
+				start := simple.Node(rnd.IntN(n))
+				if seed%10 == 0 {
+					// Ensure that starting at the goal is tested.
+					start = goal
+				}
+				d := NewDStarLite(start, goal, g, heuristic, simple.NewWeightedDirectedGraph(0, math.Inf(1)))
 				for i := range 40 {
 					var op string
 					switch p := rnd.Float64(); {
@@ -794,6 +799,30 @@ func TestDStarLiteAbsentWeight(t *testing.T) {
 	d.UpdateWorld([]graph.Edge{e})
 	if p, w := d.Path(); p != nil || !math.IsInf(w, 1) {
 		t.Errorf("unexpected path after removing edge: got:%v (weight %v)", p, w)
+	}
+}
+
+// TestDStarLiteLeaveGoal checks that paths are updated correctly
+// after moving away from a start that is also the goal.
+func TestDStarLiteLeaveGoal(t *testing.T) {
+	t.Parallel()
+
+	g := simple.NewWeightedDirectedGraph(0, math.Inf(1))
+	e := simple.WeightedEdge{F: simple.Node(1), T: simple.Node(0), W: 3}
+	g.SetWeightedEdge(e)
+	d := NewDStarLite(simple.Node(0), simple.Node(0), g, nil, simple.NewWeightedDirectedGraph(0, math.Inf(1)))
+	d.MoveTo(simple.Node(1))
+
+	for _, w := range []float64{5, math.Inf(1), 2} {
+		e.W = w
+		g.SetWeightedEdge(e)
+		d.UpdateWorld([]graph.Edge{e})
+		if d.s.rhs != w {
+			t.Errorf("unexpected cost from start for edge weight %v: got:%v", w, d.s.rhs)
+		}
+		if p, got := d.Path(); got != w {
+			t.Errorf("unexpected path weight for edge weight %v: got:%v (path %v)", w, got, p)
+		}
 	}
 }
 

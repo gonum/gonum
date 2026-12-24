@@ -460,6 +460,30 @@ func TestVolumeForceOn(t *testing.T) {
 	}
 }
 
+func TestVolumeForceOnMasses(t *testing.T) {
+	const (
+		size = 1000
+		tol  = 1e-10
+	)
+	rnd := rand.New(rand.NewPCG(1, 1))
+	particles := make([]Particle3, 100)
+	for i := range particles {
+		particles[i] = particle3{x: size * rnd.Float64(), y: size * rnd.Float64(), z: size * rnd.Float64(), m: 1 + 9*rnd.Float64()}
+	}
+	volume, err := NewVolume(particles)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for i, p := range particles {
+		// A tiny non-zero theta walks the tree without approximation.
+		got := volume.ForceOn(p, 1e-12, Gravity3)
+		want := volume.ForceOn(p, 0, Gravity3)
+		if r3.Norm(r3.Sub(got, want)) > tol*r3.Norm(want) {
+			t.Errorf("unexpected force on particle %d: got:%v want:%v", i, got, want)
+		}
+	}
+}
+
 var (
 	fv3sink    r3.Vec
 	volumeSink *Volume

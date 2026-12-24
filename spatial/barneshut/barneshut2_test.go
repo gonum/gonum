@@ -463,6 +463,30 @@ func TestPlaneForceOn(t *testing.T) {
 	}
 }
 
+func TestPlaneForceOnMasses(t *testing.T) {
+	const (
+		size = 1000
+		tol  = 1e-10
+	)
+	rnd := rand.New(rand.NewPCG(1, 1))
+	particles := make([]Particle2, 100)
+	for i := range particles {
+		particles[i] = particle2{x: size * rnd.Float64(), y: size * rnd.Float64(), m: 1 + 9*rnd.Float64()}
+	}
+	plane, err := NewPlane(particles)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for i, p := range particles {
+		// A tiny non-zero theta walks the tree without approximation.
+		got := plane.ForceOn(p, 1e-12, Gravity2)
+		want := plane.ForceOn(p, 0, Gravity2)
+		if r2.Norm(r2.Sub(got, want)) > tol*r2.Norm(want) {
+			t.Errorf("unexpected force on particle %d: got:%v want:%v", i, got, want)
+		}
+	}
+}
+
 var (
 	fv2sink   r2.Vec
 	planeSink *Plane

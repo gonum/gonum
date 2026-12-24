@@ -154,7 +154,7 @@ func ExampleKendall() {
 	// Output:
 	// Kendall correlation computes the number of ordered pairs
 	// between two datasets.
-	// Kendall correlation is 0.25000
+	// Kendall correlation is 0.36538
 }
 
 func TestKendall(t *testing.T) {
@@ -180,13 +180,13 @@ func TestKendall(t *testing.T) {
 			x:       []float64{8, -3, 7, 8, -4},
 			y:       []float64{10, 15, 4, 5, -1},
 			weights: nil,
-			ans:     0.2,
+			ans:     0.3,
 		},
 		{
 			x:       []float64{8, -3, 7, 8, -4},
 			y:       []float64{10, 5, 6, 3, -1},
 			weights: nil,
-			ans:     0.4,
+			ans:     0.5,
 		},
 		{
 			x:       []float64{1, 2, 3, 4, 5},
@@ -200,9 +200,48 @@ func TestKendall(t *testing.T) {
 			weights: []float64{1, 1, 0, 0, 0},
 			ans:     1,
 		},
+		// Swapping the first two observations leaves two concordant pairs and one tie.
+		{
+			x:       []float64{1, 1, 2},
+			y:       []float64{1, 2, 3},
+			weights: nil,
+			ans:     2.0 / 3,
+		},
+		{
+			x:       []float64{1, 1, 2},
+			y:       []float64{2, 1, 3},
+			weights: nil,
+			ans:     2.0 / 3,
+		},
+		// The concordant pairs have weights 3 and 6, and the tied pair has weight 2.
+		{
+			x:       []float64{1, 1, 2},
+			y:       []float64{1, 2, 3},
+			weights: []float64{1, 2, 3},
+			ans:     9.0 / 11,
+		},
+		{
+			x:       []float64{1, 1, 2},
+			y:       []float64{2, 1, 3},
+			weights: []float64{2, 1, 3},
+			ans:     9.0 / 11,
+		},
+		// All pairs are tied in y, including one pair tied in both x and y.
+		{
+			x:       []float64{1, 2, 2},
+			y:       []float64{1, 1, 1},
+			weights: nil,
+			ans:     0,
+		},
+		{
+			x:       []float64{1, 2, 2},
+			y:       []float64{1, 1, 1},
+			weights: []float64{1, 2, 3},
+			ans:     0,
+		},
 	} {
 		c := Kendall(test.x, test.y, test.weights)
-		if math.Abs(test.ans-c) > 1e-14 {
+		if math.IsNaN(c) || math.Abs(test.ans-c) > 1e-14 {
 			t.Errorf("Correlation mismatch case %d. Expected %v, Found %v", i, test.ans, c)
 		}
 	}

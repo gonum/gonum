@@ -509,7 +509,8 @@ func Correlation(x, y, weights []float64) float64 {
 // samples of x and y. The Kendall correlation measures the quantity of
 // concordant and discordant pairs of numbers. If weights are specified then
 // each pair is weighted by weights[i] * weights[j] and the final sum is
-// normalized to stay between -1 and 1.
+// normalized to stay between -1 and 1. Pairs tied in x or y contribute
+// only to the denominator.
 // The lengths of x and y must be equal. If weights is nil then all of the
 // weights are 1. If weights is not nil, then len(x) must equal len(weights).
 func Kendall(x, y, weights []float64) float64 {
@@ -525,8 +526,8 @@ func Kendall(x, y, weights []float64) float64 {
 
 	if weights == nil {
 		for i := 0; i < n; i++ {
-			for j := i; j < n; j++ {
-				if i == j {
+			for j := i + 1; j < n; j++ {
+				if x[i] == x[j] || y[i] == y[j] {
 					continue
 				}
 				if math.Signbit(x[j]-x[i]) == math.Signbit(y[j]-y[i]) {
@@ -542,17 +543,17 @@ func Kendall(x, y, weights []float64) float64 {
 	var sumWeights float64
 
 	for i := 0; i < n; i++ {
-		for j := i; j < n; j++ {
-			if i == j {
+		for j := i + 1; j < n; j++ {
+			weight := weights[i] * weights[j]
+			sumWeights += weight
+			if x[i] == x[j] || y[i] == y[j] {
 				continue
 			}
-			weight := weights[i] * weights[j]
 			if math.Signbit(x[j]-x[i]) == math.Signbit(y[j]-y[i]) {
 				cc += weight
 			} else {
 				dc += weight
 			}
-			sumWeights += weight
 		}
 	}
 	return float64(cc-dc) / sumWeights

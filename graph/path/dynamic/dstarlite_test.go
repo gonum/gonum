@@ -703,6 +703,7 @@ func TestDStarLiteRandom(t *testing.T) {
 		scale float64
 	}{
 		{name: "integer", scale: 1},
+		{name: "inexact", scale: 0.1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

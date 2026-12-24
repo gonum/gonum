@@ -193,7 +193,13 @@ func (d *DStarLite) findShortestPath() {
 	*/
 	for d.queue.Len() != 0 { // We use d.queue.Len since d.queue does not return an infinite key when empty.
 		u := d.queue.top()
-		if !u.key.less(d.keyFor(d.s)) && d.s.rhs <= d.s.g {
+		start := d.keyFor(d.s)
+		// Keys that would be equal in exact arithmetic may differ due to
+		// rounding. If the search stopped at one of these, nodes on the path
+		// to the goal could be left inconsistent, giving an incorrect path
+		// or a cycle. So include keys that are nearly equal.
+		start[0] += keyTolerance * math.Abs(start[0])
+		if !u.key.less(start) && d.s.rhs <= d.s.g {
 			break
 		}
 		uid := u.ID()
@@ -234,6 +240,10 @@ func (d *DStarLite) findShortestPath() {
 		}
 	}
 }
+
+// keyTolerance is the relative tolerance used when comparing keys
+// to determine whether a search is complete.
+const keyTolerance = 1e-10
 
 // Step performs one movement step along the best path towards the goal.
 // It returns false if no further progression toward the goal can be

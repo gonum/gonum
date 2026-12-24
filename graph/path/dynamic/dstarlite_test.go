@@ -772,6 +772,31 @@ func TestDStarLiteRandom(t *testing.T) {
 	}
 }
 
+// TestDStarLiteAbsentWeight checks that edges can be added and removed when the
+// graph and world model do not use an infinite weight for absent edges.
+func TestDStarLiteAbsentWeight(t *testing.T) {
+	t.Parallel()
+
+	g := simple.NewWeightedDirectedGraph(0, 0)
+	g.SetWeightedEdge(simple.WeightedEdge{F: simple.Node(1), T: simple.Node(2), W: 1})
+	g.AddNode(simple.Node(0))
+	d := NewDStarLite(simple.Node(0), simple.Node(2), g, nil, simple.NewWeightedDirectedGraph(0, 0))
+
+	e := simple.WeightedEdge{F: simple.Node(0), T: simple.Node(1), W: 1}
+	g.SetWeightedEdge(e)
+	d.UpdateWorld([]graph.Edge{e})
+	want := []graph.Node{simple.Node(0), simple.Node(1), simple.Node(2)}
+	if p, w := d.Path(); !samePath(p, want) || w != 2 {
+		t.Errorf("unexpected path after adding edge: got:%v (weight %v) want:%v (weight 2)", p, w, want)
+	}
+
+	g.RemoveEdge(0, 1)
+	d.UpdateWorld([]graph.Edge{e})
+	if p, w := d.Path(); p != nil || !math.IsInf(w, 1) {
+		t.Errorf("unexpected path after removing edge: got:%v (weight %v)", p, w)
+	}
+}
+
 type memory bool
 
 func (m memory) String() string {

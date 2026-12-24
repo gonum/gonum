@@ -299,8 +299,9 @@ func (d *DStarLite) MoveTo(n graph.Node) {
 	d.findShortestPath()
 }
 
-// UpdateWorld updates or adds edges in the world graph. UpdateWorld will
-// panic if changes include a negative edge weight.
+// UpdateWorld updates, adds or removes edges in the world graph using the weights
+// in the graph passed to NewDStarLite. UpdateWorld will panic if changes include a
+// negative edge weight.
 func (d *DStarLite) UpdateWorld(changes []graph.Edge) {
 	/*
 	   procedure Main()
@@ -328,11 +329,18 @@ func (d *DStarLite) UpdateWorld(changes []graph.Edge) {
 		fid := from.ID()
 		to := e.To()
 		tid := to.ID()
-		c, _ := d.weight(fid, tid)
+		// Do not depend on the weight returned for absent edges.
+		c, ok := d.weight(fid, tid)
+		if !ok {
+			c = math.Inf(1)
+		}
 		if c < 0 {
 			panic("D* Lite: negative edge weight")
 		}
-		cOld, _ := d.model.Weight(fid, tid)
+		cOld, ok := d.model.Weight(fid, tid)
+		if !ok {
+			cOld = math.Inf(1)
+		}
 		u := d.worldNodeFor(from)
 		v := d.worldNodeFor(to)
 		d.model.SetWeightedEdge(simple.WeightedEdge{F: u, T: v, W: c})

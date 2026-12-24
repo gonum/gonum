@@ -311,10 +311,11 @@ func (b *bucket) summarize() (center r3.Vec, mass float64) {
 
 // forceOn returns a force vector on p given p's mass m and the force
 // calculation function, using the Barnes-Hut theta approximation parameter.
+// Buckets that contain pt are never approximated since p may be in them.
 func (b *bucket) forceOn(p Particle3, pt r3.Vec, m, theta float64, f Force3) (vector r3.Vec) {
 	s := ((b.bounds.Max.X - b.bounds.Min.X) + (b.bounds.Max.Y - b.bounds.Min.Y) + (b.bounds.Max.Z - b.bounds.Min.Z)) / 3
 	d := math.Hypot(math.Hypot(pt.X-b.center.X, pt.Y-b.center.Y), pt.Z-b.center.Z)
-	if s/d < theta || b.particle != nil {
+	if b.particle != nil || (s/d < theta && !b.bounds.Contains(pt)) {
 		return f(p, b.particle, m, b.mass, r3.Sub(b.center, pt))
 	}
 

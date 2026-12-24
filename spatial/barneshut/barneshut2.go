@@ -260,10 +260,11 @@ func (t *tile) summarize() (center r2.Vec, mass float64) {
 
 // forceOn returns a force vector on p given p's mass m and the force
 // calculation function, using the Barnes-Hut theta approximation parameter.
+// Tiles that contain pt are never approximated since p may be in them.
 func (t *tile) forceOn(p Particle2, pt r2.Vec, m, theta float64, f Force2) (vector r2.Vec) {
 	s := ((t.bounds.Max.X - t.bounds.Min.X) + (t.bounds.Max.Y - t.bounds.Min.Y)) / 2
 	d := math.Hypot(pt.X-t.center.X, pt.Y-t.center.Y)
-	if s/d < theta || t.particle != nil {
+	if t.particle != nil || (s/d < theta && !t.bounds.Contains(pt)) {
 		return f(p, t.particle, m, t.mass, r2.Sub(t.center, pt))
 	}
 

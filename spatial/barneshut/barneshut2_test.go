@@ -487,6 +487,55 @@ func TestPlaneForceOnMasses(t *testing.T) {
 	}
 }
 
+func TestPlaneForceOnSelf(t *testing.T) {
+	const n = 100
+	rnd := rand.New(rand.NewPCG(1, 1))
+	line := make([]Particle2, n)
+	cloud := make([]Particle2, n)
+	for i := range line {
+		line[i] = particle2{x: 1e-3 * rnd.Float64(), m: 1}
+		cloud[i] = particle2{x: rnd.Float64(), y: rnd.Float64(), m: 1}
+	}
+	// An outlier is far from the center of mass of
+	// the collection while being within its bounds.
+	line[0] = particle2{x: 1, m: 1}
+
+	for _, test := range []struct {
+		name      string
+		particles []Particle2
+	}{
+		{name: "line", particles: line},
+		{name: "cloud", particles: cloud},
+	} {
+		plane, err := NewPlane(test.particles)
+		if err != nil {
+			t.Errorf("unexpected error for %s: %v", test.name, err)
+			continue
+		}
+		for _, theta := range []float64{0, 0.3, 0.5, 0.9, 1.5, 10} {
+			for i, p := range test.particles {
+				var self int
+				var mass float64
+				plane.ForceOn(p, theta, func(p1, p2 Particle2, _, m2 float64, _ r2.Vec) r2.Vec {
+					if p1 == p2 {
+						self++
+					}
+					mass += m2
+					return r2.Vec{}
+				})
+				if self != 1 {
+					t.Errorf("unexpected number of identified self interactions for %s particle %d with theta=%v: got:%d want:1",
+						test.name, i, theta, self)
+				}
+				if mass != n {
+					t.Errorf("unexpected total mass for %s particle %d with theta=%v: got:%v want:%v",
+						test.name, i, theta, mass, n)
+				}
+			}
+		}
+	}
+}
+
 var (
 	fv2sink   r2.Vec
 	planeSink *Plane

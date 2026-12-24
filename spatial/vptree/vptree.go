@@ -261,7 +261,9 @@ func (n *Node) search(q Comparable, dist float64) (*Node, float64) {
 		if fd < dist {
 			bn, dist = fn, fd
 		}
-		if d-dist <= n.Radius {
+		if d-dist <= n.Radius || math.IsInf(d, 1) {
+			// An infinite distance does not bound the distance
+			// to closer points, since it may be due to overflow.
 			cn, cd := n.Closer.search(q, dist)
 			if cd < dist {
 				bn, dist = cn, cd
@@ -381,7 +383,8 @@ func (n *Node) searchSet(q Comparable, k Keeper) {
 		}
 	} else {
 		n.Further.searchSet(q, k)
-		if d-k.Max().Dist <= n.Radius {
+		if d-k.Max().Dist <= n.Radius || math.IsInf(d, 1) {
+			// See comment in search.
 			n.Closer.searchSet(q, k)
 		}
 	}

@@ -404,6 +404,37 @@ func TestNearestSetDist(t *testing.T) {
 	}
 }
 
+func TestNearestInfinite(t *testing.T) {
+	// The distances between the outer points and the query overflow, but
+	// all other distances are finite.
+	const far = 1e154
+	q := Point{-far}
+	data := []Comparable{Point{0}, Point{0.1 * far}, Point{0.8 * far}, Point{0.9 * far}, Point{far}}
+	for seed := range uint64(20) {
+		tree, err := New(slices.Clone(data), 0, rand.NewPCG(seed, seed))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		got, dist := tree.Nearest(q)
+		if !reflect.DeepEqual(got, data[0]) || dist != far {
+			t.Errorf("unexpected nearest for seed=%d: got:%v,%v want:%v,%v", seed, got, dist, data[0], far)
+		}
+
+		for n := 1; n <= len(data); n++ {
+			keep := NewNKeeper(n)
+			tree.NearestSet(keep, q)
+			if keep.Len() != n {
+				t.Errorf("unexpected number of points for seed=%d n=%d: got:%d want:%d", seed, n, keep.Len(), n)
+				continue
+			}
+			if !reflect.DeepEqual(keep.Heap[0].Comparable, data[0]) {
+				t.Errorf("unexpected nearest in set for seed=%d n=%d: got:%v want:%v", seed, n, keep.Heap[0].Comparable, data[0])
+			}
+		}
+	}
+}
+
 func TestDo(t *testing.T) {
 	tree, err := New(wpData, 3, rand.NewPCG(1, 1))
 	if err != nil {

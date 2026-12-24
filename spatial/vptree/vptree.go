@@ -63,8 +63,8 @@ type Tree struct {
 // vantage point. If effort is one or less, random vantage points are chosen.
 // The order of elements in p will be altered after New returns. The src parameter
 // provides the source of randomness for vantage point selection. If src is nil
-// global rand package functions are used. Points in p must not be infinitely
-// distant.
+// global rand package functions are used. Distances between points in p must be
+// finite. New returns a non-nil error if it finds a distance that is not.
 func New(p []Comparable, effort int, src rand.Source) (t *Tree, err error) {
 	var intn func(int) int
 	var shuf func(n int, swap func(i, j int))
@@ -81,9 +81,9 @@ func New(p []Comparable, effort int, src rand.Source) (t *Tree, err error) {
 	defer func() {
 		switch r := recover(); r {
 		case nil:
-		case pointAtInfinity:
+		case pointAtInfinity, distanceIsNaN:
 			t = nil
-			err = pointAtInfinity
+			err = r.(error)
 		default:
 			panic(r)
 		}
@@ -96,7 +96,10 @@ func New(p []Comparable, effort int, src rand.Source) (t *Tree, err error) {
 	return t, nil
 }
 
-var pointAtInfinity = errors.New("vptree: point at infinity")
+var (
+	pointAtInfinity = errors.New("vptree: point at infinity")
+	distanceIsNaN   = errors.New("vptree: distance is NaN")
+)
 
 // builder performs vp-tree construction as described for the simple vp-tree
 // algorithm in http://pnylab.com/papers/vptree/vptree.pdf.
@@ -140,11 +143,11 @@ func (b *builder) selectVantage(s []Comparable, effort int) int {
 	choices := b.random(effort, s)
 	for i, p := range choices {
 		for j, q := range choices {
-			d := p.Distance(q)
-			if math.IsInf(d, 0) {
-				panic(pointAtInfinity)
+			if i == j {
+				b.work[j] = 0
+				continue
 			}
-			b.work[j] = d
+			b.work[j] = distance(p, q)
 		}
 		variance := stat.Variance(b.work, nil)
 		if variance > bestVar {
@@ -172,11 +175,7 @@ func (b *builder) partition(s []Comparable) (radius float64, closer, further []C
 	b.work = b.work[:len(s)]
 	b.work[0] = 0
 	for i, p := range s[1:] {
-		d := s[0].Distance(p)
-		if math.IsInf(d, 0) {
-			panic(pointAtInfinity)
-		}
-		b.work[i+1] = d
+		b.work[i+1] = distance(s[0], p)
 	}
 	sort.Sort(byDist{dists: b.work[1:], points: s[1:]})
 
@@ -193,6 +192,19 @@ func (b *builder) partition(s []Comparable) (radius float64, closer, further []C
 	closer = s[1 : len(b.work)/2]
 	further = s[len(b.work)/2:]
 	return radius, closer, further
+}
+
+// distance returns the distance between p and q. It panics with pointAtInfinity
+// or distanceIsNaN if the distance is not finite.
+func distance(p, q Comparable) float64 {
+	d := p.Distance(q)
+	if math.IsInf(d, 0) {
+		panic(pointAtInfinity)
+	}
+	if math.IsNaN(d) {
+		panic(distanceIsNaN)
+	}
+	return d
 }
 
 type byDist struct {

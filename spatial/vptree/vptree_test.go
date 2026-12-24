@@ -159,6 +159,38 @@ func (n *Node) isPartitioned(vp Comparable, fn compFn, radius float64) bool {
 	return n.Closer.isPartitioned(vp, fn, radius) && n.Further.isPartitioned(vp, fn, radius)
 }
 
+func TestNewNotFinite(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		value float64
+		want  error
+	}{
+		{name: "NaN", value: math.NaN(), want: distanceIsNaN},
+		{name: "infinite", value: math.Inf(1), want: pointAtInfinity},
+	} {
+		for _, n := range []int{2, 3, 20} {
+			for _, effort := range []int{0, 2, 5, 20} {
+				t.Run(fmt.Sprintf("%s/n=%d/effort=%d", test.name, n, effort), func(t *testing.T) {
+					for seed := range uint64(10) {
+						data := make([]Comparable, n)
+						for i := range data {
+							data[i] = Point{float64(i), 0}
+						}
+						data[n/2] = Point{test.value, 0}
+						tree, err := New(data, effort, rand.NewPCG(seed, seed))
+						if err != test.want {
+							t.Errorf("unexpected error for seed=%d: got:%v want:%v", seed, err, test.want)
+						}
+						if tree != nil {
+							t.Errorf("unexpected non-nil tree for seed=%d", seed)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
 func nearest(q Comparable, p []Comparable) (Comparable, float64) {
 	min := q.Distance(p[0])
 	var r int

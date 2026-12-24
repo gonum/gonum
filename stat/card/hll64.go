@@ -96,6 +96,33 @@ func (h *HyperLogLog64) Union(a, b *HyperLogLog64) error {
 	return nil
 }
 
+// Compress places a copy of the sketch in a, reduced to the precision prec,
+// into the receiver. The result is identical to a sketch with that precision
+// that has had the same data written to it, so Compress can be used to allow
+// sketches with different precisions to be compared or combined. The receiver
+// may be a, in which case the sketch is replaced.
+//
+// Compress will return an error if prec is less than 4 or greater than the
+// precision of a, or if the receiver has a hash function that is set and does
+// not match that of a. Hash functions are compared as described in the
+// documentation for Union. The hash function of the receiver is not changed.
+func (h *HyperLogLog64) Compress(a *HyperLogLog64, prec int) error {
+	if prec < 4 || int(a.p) < prec {
+		return errors.New("card: precision out of range")
+	}
+	if h.hash != nil && reflect.TypeOf(h.hash) != reflect.TypeOf(a.hash) {
+		return errors.New("card: mismatched hash function")
+	}
+
+	p := uint8(prec)
+	*h = HyperLogLog64{
+		p: p, m: uint64(1) << p,
+		hash:     h.hash,
+		register: compress(a.register, a.p-p),
+	}
+	return nil
+}
+
 // SetHash sets the hash function of the receiver if it is nil. SetHash
 // will return an error if it is called on a receiver with a non-nil
 // hash function.

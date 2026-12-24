@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"hash"
 	"math"
+	"math/bits"
 	"reflect"
 	"sync"
 )
@@ -18,6 +19,32 @@ const (
 	w32 = 32
 	w64 = 64
 )
+
+// compress returns the registers of a sketch with the precision of the sketch
+// holding register reduced by d. This is algorithm 3 in arXiv:1702.01284.
+func compress(register []uint8, d uint8) []uint8 {
+	dst := make([]uint8, len(register)>>d)
+	for i := range dst {
+		// The low d bits of the original index, j, become the high bits of the
+		// value that is ranked. If they are all zero they add d to the original
+		// rank, otherwise the rank is the position of the leading one in the d
+		// bits of j. The rank does not increase with j, so the first register
+		// that has been written to gives the maximum. The limits to q'+1 in the
+		// published algorithm are not needed because p+q is constant here.
+		for j, r := range register[i<<d : (i+1)<<d] {
+			if r == 0 {
+				continue
+			}
+			if j == 0 {
+				dst[i] = d + r
+			} else {
+				dst[i] = d - uint8(bits.Len(uint(j))) + 1
+			}
+			break
+		}
+	}
+	return dst
+}
 
 func alpha(m uint64) float64 {
 	if m < 128 {

@@ -29,14 +29,14 @@ type HyperLogLog64 struct {
 }
 
 // NewHyperLogLog64 returns a new HyperLogLog64 sketch. The value of prec
-// must be in the range [4, 64]. NewHyperLogLog64 will allocate a byte slice
+// must be in the range [4, 64). NewHyperLogLog64 will allocate a byte slice
 // that is 2^prec long.
 func NewHyperLogLog64(prec int, h hash.Hash64) (*HyperLogLog64, error) {
 	// The implementation here is based on the pseudo-code in
 	// "HyperLogLog: the analysis of a near-optimal cardinality
 	// estimation algorithm", figure 3.
 
-	if prec < 4 || w64 < prec {
+	if prec < 4 || w64 <= prec {
 		return nil, errors.New("card: precision out of range")
 	}
 	p := uint8(prec)
@@ -79,7 +79,7 @@ func (h *HyperLogLog64) Union(a, b *HyperLogLog64) error {
 	if a.p != b.p {
 		return errors.New("card: mismatched precision")
 	}
-	ta := reflect.TypeOf(b.hash)
+	ta := reflect.TypeOf(a.hash)
 	if reflect.TypeOf(b.hash) != ta {
 		return errors.New("card: mismatched hash function")
 	}
@@ -100,7 +100,7 @@ func (h *HyperLogLog64) Union(a, b *HyperLogLog64) error {
 // will return an error if it is called on a receiver with a non-nil
 // hash function.
 func (h *HyperLogLog64) SetHash(fn hash.Hash64) error {
-	if h.hash == nil {
+	if h.hash != nil {
 		return errors.New("card: hash function already set")
 	}
 	h.hash = fn

@@ -144,6 +144,29 @@ func (h *HyperLogLog64) CountML() float64 {
 	return countML(c)
 }
 
+// CoCountML returns joint maximum likelihood estimates of the cardinalities
+// of the set of items written only to the receiver, the set written only to a
+// and the set written to both, using the algorithm described in
+// https://arxiv.org/abs/1702.01284. The estimates are generally more accurate
+// than those obtained by applying the inclusion-exclusion principle to the
+// counts of the sketches and their union. The error in each estimate depends
+// on the sizes of all three sets, so an estimate for a set that is much
+// smaller than the others is not reliable.
+//
+// CoCountML will return an error if the precisions or hash functions of the
+// receiver and a do not match, if all registers of either sketch are
+// saturated, or if the likelihood could not be maximized. Hash functions
+// are compared as described in the documentation for Union.
+func (h *HyperLogLog64) CoCountML(a *HyperLogLog64) (hOnly, aOnly, both float64, err error) {
+	if h.p != a.p {
+		return 0, 0, 0, errors.New("card: mismatched precision")
+	}
+	if reflect.TypeOf(h.hash) != reflect.TypeOf(a.hash) {
+		return 0, 0, 0, errors.New("card: mismatched hash function")
+	}
+	return coCountML(h.register, a.register, w64-h.p)
+}
+
 // rho64q (ϱ) is the number of leading zeros in q-wide low bits of x, plus 1.
 func rho64q(x uint64, q uint8) uint8 {
 	return min(uint8(bits.LeadingZeros64(x<<(w64-q))), q) + 1

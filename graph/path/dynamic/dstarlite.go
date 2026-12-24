@@ -281,9 +281,11 @@ func (d *DStarLite) Step() bool {
 
 // MoveTo moves to n in the world graph.
 func (d *DStarLite) MoveTo(n graph.Node) {
-	d.last = d.s
+	// d.last may not be the previous location since
+	// Step does not update the key modifier.
 	d.s = d.model.Node(n.ID()).(*dStarLiteNode)
 	d.keyModifier += d.heuristic(d.last, d.s)
+	d.last = d.s
 	d.findShortestPath()
 }
 

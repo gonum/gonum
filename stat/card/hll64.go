@@ -134,6 +134,16 @@ func (h *HyperLogLog64) Count() float64 {
 	return -(1 << w64) * math.Log1p(-e/(1<<w64))
 }
 
+// CountML returns the maximum likelihood estimate of the cardinality of the
+// set of items written to the receiver, using the algorithm described in
+// https://arxiv.org/abs/1702.01284. Unlike Count, CountML does not switch
+// between estimators depending on the cardinality. It returns +Inf if all
+// registers of the sketch are saturated.
+func (h *HyperLogLog64) CountML() float64 {
+	c := multiplicity(h.register, w64-h.p)
+	return countML(c)
+}
+
 // rho64q (ϱ) is the number of leading zeros in q-wide low bits of x, plus 1.
 func rho64q(x uint64, q uint8) uint8 {
 	return min(uint8(bits.LeadingZeros64(x<<(w64-q))), q) + 1

@@ -826,6 +826,33 @@ func TestDStarLiteLeaveGoal(t *testing.T) {
 	}
 }
 
+// TestDStarLiteHeuristicNodes checks that heuristics
+// are called with the nodes provided by the user.
+func TestDStarLiteHeuristicNodes(t *testing.T) {
+	t.Parallel()
+
+	g := simple.NewUndirectedGraph()
+	for i := range 3 {
+		g.SetEdge(simple.Edge{F: simple.Node(i), T: simple.Node(i + 1)})
+	}
+	var op string
+	heuristic := func(a, b graph.Node) float64 {
+		for _, n := range []graph.Node{a, b} {
+			if _, ok := n.(simple.Node); !ok {
+				t.Errorf("unexpected node type during %s: %T", op, n)
+			}
+		}
+		return math.Abs(float64(a.ID() - b.ID()))
+	}
+
+	op = "construction"
+	d := NewDStarLite(simple.Node(0), simple.Node(3), g, heuristic, simple.NewWeightedDirectedGraph(0, math.Inf(1)))
+	op = "move"
+	d.MoveTo(simple.Node(1))
+	op = "update"
+	d.UpdateWorld([]graph.Edge{simple.Edge{F: simple.Node(1), T: simple.Node(2)}})
+}
+
 type memory bool
 
 func (m memory) String() string {

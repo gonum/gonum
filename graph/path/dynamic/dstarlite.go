@@ -297,7 +297,7 @@ func (d *DStarLite) MoveTo(n graph.Node) {
 	// d.last may not be the previous location since
 	// Step does not update the key modifier.
 	d.s = d.model.Node(n.ID()).(*dStarLiteNode)
-	d.keyModifier += d.heuristic(d.last, d.s)
+	d.keyModifier += d.heuristic(d.last.Node, d.s.Node)
 	d.last = d.s
 	d.findShortestPath()
 }
@@ -325,7 +325,7 @@ func (d *DStarLite) UpdateWorld(changes []graph.Edge) {
 	if len(changes) == 0 {
 		return
 	}
-	d.keyModifier += d.heuristic(d.last, d.s)
+	d.keyModifier += d.heuristic(d.last.Node, d.s.Node)
 	d.last = d.s
 	for _, e := range changes {
 		from := e.From()

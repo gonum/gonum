@@ -37,15 +37,16 @@ func checkTriangleParameters(a, b, c float64) {
 
 // CDF computes the value of the cumulative density function at x.
 func (t Triangle) CDF(x float64) float64 {
+	// Form ratios before multiplying so products of widths do not overflow or underflow.
 	switch {
 	case x <= t.a:
 		return 0
 	case x <= t.c:
 		d := x - t.a
-		return (d * d) / ((t.b - t.a) * (t.c - t.a))
+		return (d / (t.b - t.a)) * (d / (t.c - t.a))
 	case x < t.b:
 		d := t.b - x
-		return 1 - (d*d)/((t.b-t.a)*(t.b-t.c))
+		return 1 - (d/(t.b-t.a))*(d/(t.b-t.c))
 	default:
 		return 1
 	}

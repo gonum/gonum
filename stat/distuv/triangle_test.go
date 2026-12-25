@@ -218,3 +218,22 @@ func TestTriangleScoreInput(t *testing.T) {
 		}
 	}
 }
+
+func TestTriangleCDFScaledSupport(t *testing.T) {
+	t.Parallel()
+	for _, scale := range []float64{1e-200, 1, 8.5e307} {
+		dist := NewTriangle(0, 2*scale, scale, nil)
+		// A symmetric triangle assigns 1/8 of its mass to its left quarter.
+		for _, test := range []struct{ x, want float64 }{
+			{0, 0},
+			{0.5 * scale, 0.125},
+			{scale, 0.5},
+			{1.5 * scale, 0.875},
+			{2 * scale, 1},
+		} {
+			if got := dist.CDF(test.x); !(math.Abs(got-test.want) < 1e-15) {
+				t.Errorf("Triangle with scale %g: CDF(%g) = %g, want %g", scale, test.x, got, test.want)
+			}
+		}
+	}
+}

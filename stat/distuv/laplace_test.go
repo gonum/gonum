@@ -143,6 +143,20 @@ func TestLaplaceFit(t *testing.T) {
 			wantMu:    1,
 			wantScale: 0,
 		},
+		// The weight of 10 puts the weighted median at 1 for any sample order,
+		// so the scale is (10*0 + 1*1 + 1*2) / 12.
+		{
+			samples:   []float64{1, 2, 3},
+			weights:   []float64{10, 1, 1},
+			wantMu:    1,
+			wantScale: 0.25,
+		},
+		{
+			samples:   []float64{3, 1, 2},
+			weights:   []float64{1, 10, 1},
+			wantMu:    1,
+			wantScale: 0.25,
+		},
 		{
 			samples:   []float64{10},
 			weights:   nil,

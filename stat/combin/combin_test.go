@@ -237,6 +237,26 @@ func TestCombinationOrder(t *testing.T) {
 	}
 }
 
+func TestCombinationAndSubForRejectOutOfRange(t *testing.T) {
+	t.Run("CombinationIndex", func(t *testing.T) {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("CombinationIndex did not panic for an out-of-range element")
+			}
+		}()
+		CombinationIndex([]int{1, 7}, 5, 2)
+	})
+
+	t.Run("SubFor", func(t *testing.T) {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("SubFor did not panic for an out-of-range index")
+			}
+		}()
+		SubFor(nil, 5, []int{5})
+	})
+}
+
 func TestIdxSubFor(t *testing.T) {
 	for cas, dims := range [][]int{
 		{2, 2},

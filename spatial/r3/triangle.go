@@ -67,7 +67,9 @@ func (t Triangle) Area() float64 {
 	a, b, c := t.orderedLengths()
 	A := (c + (b + a)) * (a - (c - b))
 	A *= (a + (c - b)) * (c + (b - a))
-	return math.Sqrt(A) / 4
+	// Rounding of the side lengths can make A slightly negative
+	// when the vertices are collinear.
+	return math.Sqrt(math.Max(0, A)) / 4
 }
 
 // orderedLengths returns the lengths of the sides of the triangle such that

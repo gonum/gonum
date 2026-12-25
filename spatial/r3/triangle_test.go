@@ -200,3 +200,22 @@ func randomTriangle(rnd *rand.Rand) Triangle {
 		randomVec(rnd),
 	}
 }
+
+func TestTriangleAreaCollinear(t *testing.T) {
+	const tol = 1e-5
+	// The vertices are a, a+d and a+3d, so the area is zero.
+	tris := []Triangle{{{2, 4, 6}, {4, 7, 7}, {8, 13, 9}}}
+	rnd := rand.New(rand.NewPCG(1, 1))
+	f := func() float64 { return float64(rnd.IntN(10)) }
+	for i := 0; i < 100; i++ {
+		a := Vec{X: f(), Y: f(), Z: f()}
+		d := Vec{X: f(), Y: f(), Z: f()}
+		tris = append(tris, Triangle{a, Add(a, d), Add(a, Scale(3, d))})
+	}
+	for _, tri := range tris {
+		got := tri.Area()
+		if math.IsNaN(got) || math.Abs(got) > tol {
+			t.Errorf("unexpected area for collinear vertices %v: got %g, want 0", tri, got)
+		}
+	}
+}

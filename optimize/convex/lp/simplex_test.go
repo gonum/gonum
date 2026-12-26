@@ -266,3 +266,52 @@ func testSimplex(t *testing.T, initialBasic []int, c []float64, a mat.Matrix, b 
 		}
 	}
 }
+
+// TestSimplexCycling exercises the degenerate problem from issue #2170.
+func TestSimplexCycling(t *testing.T) {
+	a := mat.NewDense(3, 7, []float64{
+		2, -2, 2, -1, -2, 1, 0,
+		0, -2, 1, 2, 0, 2, -2,
+		1, 0, -1, 2, 2, -2, 2,
+	})
+	c := []float64{2, 2, -1, -1, 2, -1, 1}
+	opt, x, err := Simplex(c, a, []float64{0, 0, 0}, 0, nil)
+	if err != nil || opt != 0 {
+		t.Fatalf("got opt=%v, x=%v, err=%v, want optimum 0", opt, x, err)
+	}
+}
+
+// TestSimplexSmallStep checks that a large coefficient does not make two
+// distinct bounds look like a tie. Both steps are below blandZeroTol,
+// but only the second constraint limits the entering variable.
+func TestSimplexSmallStep(t *testing.T) {
+	const scale = 1 << 42
+	a := mat.NewDense(2, 3, []float64{
+		1, 0, scale,
+		0, 1, scale,
+	})
+	c := []float64{0, 0, -1}
+	opt, x, err := Simplex(c, a, []float64{2, 1}, 0, []int{0, 1})
+	if err != nil || opt != -1.0/scale || x[0] != 1 || x[1] != 0 {
+		t.Fatalf("got opt=%v, x=%v, err=%v, want x=[1 0 %v]", opt, x, err, 1.0/scale)
+	}
+}
+
+// TestReplaceBland checks both tie breaks after pivots have shuffled
+// the basis. A tiny positive step from roundoff should still be a tie.
+func TestReplaceBland(t *testing.T) {
+	a := mat.NewDense(2, 4, []float64{
+		1, 1, 0, 1,
+		1, 1, 1, 0,
+	})
+	basic := []int{3, 2}
+	nonBasic := []int{1, 0}
+	ab := mat.NewDense(2, 2, nil)
+	extractColumns(ab, a, basic)
+	xb := []float64{0, blandZeroTol / 2}
+	r := []float64{-2, -1}
+	leave, enter, err := replaceBland(a, ab, xb, basic, nonBasic, r, make([]float64, 2), 0)
+	if err != nil || basic[leave] != 2 || nonBasic[enter] != 0 {
+		t.Fatalf("got leaving position %d, entering position %d, err=%v, want 1, 1, nil", leave, enter, err)
+	}
+}

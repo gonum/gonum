@@ -223,7 +223,7 @@ func TestTriangleCDFScaledSupport(t *testing.T) {
 	t.Parallel()
 	for _, scale := range []float64{1e-200, 1, 8.5e307} {
 		dist := NewTriangle(0, 2*scale, scale, nil)
-		// A symmetric triangle assigns 1/8 of its mass to its left quarter.
+		// At one quarter of the support width from the lower bound, the CDF is 1/8.
 		for _, test := range []struct{ x, want float64 }{
 			{0, 0},
 			{0.5 * scale, 0.125},

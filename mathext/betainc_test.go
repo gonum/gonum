@@ -75,3 +75,13 @@ func TestIncBeta(t *testing.T) {
 		}
 	}
 }
+
+func TestRegIncBetaSymmetricMidpoint(t *testing.T) {
+	t.Parallel()
+	for _, a := range []float64{0.125, 1, 1e6, 1e8} {
+		// Symmetric beta distributions put exactly half their mass below 0.5.
+		if got := RegIncBeta(a, a, 0.5); got != 0.5 {
+			t.Errorf("RegIncBeta(%g, %g, 0.5) = %g, want 0.5", a, a, got)
+		}
+	}
+}

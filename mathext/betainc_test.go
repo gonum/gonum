@@ -75,3 +75,22 @@ func TestIncBeta(t *testing.T) {
 		}
 	}
 }
+
+func TestInvRegIncBetaTails(t *testing.T) {
+	t.Parallel()
+	// Reference values from inverting mpmath.betainc at 60 decimal digits
+	// using the float64 probabilities as inputs.
+	for _, test := range []struct {
+		a, b, p, want float64
+	}{
+		{1e8, 1, 1e-12, 0.999999723689827},
+		{15000, 0.5, 2e-12, 0.9983518667552539},
+		{1, 5e5, 1 - 1e-12, 5.526055955481296e-5},
+		{1, 1e-9, 1e-8, 0.9999546000725075},
+	} {
+		got := InvRegIncBeta(test.a, test.b, test.p)
+		if !scalar.EqualWithinRel(got, test.want, 1e-10) {
+			t.Errorf("InvRegIncBeta(%g, %g, %g) = %g, want %g", test.a, test.b, test.p, got, test.want)
+		}
+	}
+}

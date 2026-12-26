@@ -30,10 +30,14 @@ func Incbi(aa, bb, yy0 float64) float64 {
 
 	if aa <= 1.0 || bb <= 1.0 {
 		dithresh = 1.0e-6
-		rflg = 0
-		a = aa
-		b = bb
-		y0 = yy0
+		// Work in the upper tail if the relative stopping test would
+		// lose it. For very small aa the quantile may still be near zero.
+		if 1-yy0 < math.Min(dithresh, aa) {
+			rflg = 1
+			a, b, y0 = bb, aa, 1-yy0
+		} else {
+			a, b, y0 = aa, bb, yy0
+		}
 		x = a / (a + b)
 		y = Incbet(a, b, x)
 		goto ihalve
@@ -92,7 +96,8 @@ ihalve:
 				}
 			}
 			y = Incbet(a, b, x)
-			yp = (x1 - x0) / (x1 + x0)
+			// Measure the bracket relative to the nearer endpoint.
+			yp = (x1 - x0) / math.Min(x1+x0, (1-x0)+(1-x1))
 			if math.Abs(yp) < dithresh {
 				goto newt
 			}
@@ -115,7 +120,8 @@ ihalve:
 				di = (y0 - y) / (yh - yl)
 			}
 			dir += 1
-			if x0 > 0.75 {
+			// Reflecting a small tail can round its probability to one.
+			if x0 > 0.75 && y0 > math.Min(dithresh, b) {
 				if rflg == 1 {
 					rflg = 0
 					a = aa

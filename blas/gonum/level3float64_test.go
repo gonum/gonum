@@ -7,6 +7,7 @@ package gonum
 import (
 	"testing"
 
+	"gonum.org/v1/gonum/blas"
 	"gonum.org/v1/gonum/blas/testblas"
 )
 
@@ -32,4 +33,19 @@ func TestDsyr2k(t *testing.T) {
 
 func TestDtrmm(t *testing.T) {
 	testblas.DtrmmTest(t, impl)
+}
+
+func TestDtrsmLeftDiagonal(t *testing.T) {
+	// 49 * (1/49) rounds below 1; the reciprocal of 2^-1024 overflows.
+	for _, d := range []float64{49, 0x1p-1024} {
+		for _, uplo := range []blas.Uplo{blas.Upper, blas.Lower} {
+			for _, trans := range []blas.Transpose{blas.NoTrans, blas.Trans, blas.ConjTrans} {
+				b := []float64{d, 0}
+				impl.Dtrsm(blas.Left, uplo, trans, blas.NonUnit, 1, 2, 1, []float64{d}, 1, b, 2)
+				if b[0] != 1 || b[1] != 0 {
+					t.Errorf("d=%v uplo=%c trans=%c: got %v, want [1 0]", d, uplo, trans, b)
+				}
+			}
+		}
+	}
 }

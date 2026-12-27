@@ -1582,6 +1582,15 @@ func (Implementation) Ztrsm(side blas.Side, uplo blas.Uplo, transA blas.Transpos
 	noConj := transA != blas.ConjTrans
 	noUnit := diag == blas.NonUnit
 	if side == blas.Left {
+		// Forming the reciprocal first can overflow even when the quotient is finite.
+		divide := func(row []complex128, aii complex128) {
+			if !noConj {
+				aii = cmplx.Conj(aii)
+			}
+			for j := range row {
+				row[j] /= aii
+			}
+		}
 		if transA == blas.NoTrans {
 			// Form  B = alpha*inv(A)*B.
 			if uplo == blas.Upper {
@@ -1597,7 +1606,7 @@ func (Implementation) Ztrsm(side blas.Side, uplo blas.Uplo, transA blas.Transpos
 						}
 					}
 					if noUnit {
-						c128.ScalUnitary(1/a[i*lda+i], bi)
+						divide(bi, a[i*lda+i])
 					}
 				}
 			} else {
@@ -1612,7 +1621,7 @@ func (Implementation) Ztrsm(side blas.Side, uplo blas.Uplo, transA blas.Transpos
 						}
 					}
 					if noUnit {
-						c128.ScalUnitary(1/a[i*lda+i], bi)
+						divide(bi, a[i*lda+i])
 					}
 				}
 			}
@@ -1622,11 +1631,7 @@ func (Implementation) Ztrsm(side blas.Side, uplo blas.Uplo, transA blas.Transpos
 				for i := 0; i < m; i++ {
 					bi := b[i*ldb : i*ldb+n]
 					if noUnit {
-						if noConj {
-							c128.ScalUnitary(1/a[i*lda+i], bi)
-						} else {
-							c128.ScalUnitary(1/cmplx.Conj(a[i*lda+i]), bi)
-						}
+						divide(bi, a[i*lda+i])
 					}
 					for ja, aij := range a[i*lda+i+1 : i*lda+m] {
 						if aij == 0 {
@@ -1647,11 +1652,7 @@ func (Implementation) Ztrsm(side blas.Side, uplo blas.Uplo, transA blas.Transpos
 				for i := m - 1; i >= 0; i-- {
 					bi := b[i*ldb : i*ldb+n]
 					if noUnit {
-						if noConj {
-							c128.ScalUnitary(1/a[i*lda+i], bi)
-						} else {
-							c128.ScalUnitary(1/cmplx.Conj(a[i*lda+i]), bi)
-						}
+						divide(bi, a[i*lda+i])
 					}
 					for j, aij := range a[i*lda : i*lda+i] {
 						if aij == 0 {

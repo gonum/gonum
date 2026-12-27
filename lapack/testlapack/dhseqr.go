@@ -7,8 +7,6 @@ package testlapack
 import (
 	"fmt"
 	"math"
-	"runtime"
-	"slices"
 	"testing"
 
 	"gonum.org/v1/gonum/blas"
@@ -30,16 +28,10 @@ type dhseqrTest struct {
 	tol float64
 
 	evWant []complex128
-
-	skipGOARCH []string
 }
 
 func DhseqrTest(t *testing.T, impl Dhseqrer) {
 	for i, tc := range dhseqrTests {
-		if slices.Contains(tc.skipGOARCH, runtime.GOARCH) {
-			t.Logf("skipping case %d on %s", i, runtime.GOARCH)
-			continue
-		}
 		for _, job := range []lapack.SchurJob{lapack.EigenvaluesOnly, lapack.EigenvaluesAndSchur} {
 			for _, wantz := range []bool{false, true} {
 				for _, extra := range []int{0, 11} {
@@ -143,7 +135,9 @@ func testDhseqr(t *testing.T, impl Dhseqrer, i int, test dhseqrTest, job lapack.
 				continue
 			}
 			// Complex conjugate pair.
-			im := math.Sqrt(math.Abs(h.Data[(i+1)*h.Stride+i])) * math.Sqrt(math.Abs(h.Data[i*h.Stride+i+1]))
+			// Round the product before subtracting it from wi[i]. A fused
+			// multiply-subtract can give a nonzero difference even when im == wi[i].
+			im := float64(math.Sqrt(math.Abs(h.Data[(i+1)*h.Stride+i])) * math.Sqrt(math.Abs(h.Data[i*h.Stride+i+1])))
 			if wr[i] != h.Data[i*h.Stride+i] || wr[i] != h.Data[(i+1)*h.Stride+i+1] ||
 				math.Abs(wi[i]-im) > tol {
 				t.Errorf("%v: conjugate pair and 2×2 diagonal block don't correspond", prefix)
@@ -450,8 +444,6 @@ var dhseqrTests = []dhseqrTest{
 		},
 	},
 	{
-		skipGOARCH: []string{"arm64"}, // FIXME
-
 		// TOLS90 matrix from MatrixMarket, balanced and factorized into
 		// upper Hessenberg form in Octave.
 		// Eigenvalues computed by eig function in Octave.

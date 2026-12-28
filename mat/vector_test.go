@@ -343,6 +343,99 @@ func TestCopyVec(t *testing.T) {
 	}
 }
 
+// reverseRawVector is a third-party-style RawVectorer with a negative BLAS
+// increment. The embedded VecDense itself always has a positive increment.
+type reverseRawVector struct{ *VecDense }
+
+func (v reverseRawVector) AtVec(i int) float64 { return v.VecDense.AtVec(v.Len() - 1 - i) }
+
+func (v reverseRawVector) At(i, j int) float64 { return v.VecDense.At(v.Len()-1-i, j) }
+
+func (v reverseRawVector) RawVector() blas64.Vector {
+	b := v.VecDense.RawVector()
+	b.Inc = -b.Inc
+	return b
+}
+
+func TestCopyVecOverlap(t *testing.T) {
+	t.Parallel()
+	// Each view is described by its first element, increment and length.
+	type view struct{ start, inc, n int }
+	for _, test := range []struct {
+		name      string
+		src, dst  view
+		wantPanic bool
+	}{
+		{"shift right", view{0, 3, 4}, view{3, 3, 4}, false},
+		{"shift left", view{3, 3, 4}, view{0, 3, 4}, false},
+		{"unit increment", view{0, 1, 6}, view{1, 1, 6}, false},
+		{"identical views", view{1, 3, 4}, view{1, 3, 4}, false},
+		{"interleaved", view{0, 3, 4}, view{1, 3, 4}, false},
+		{"different increments", view{0, 2, 5}, view{1, 3, 5}, true},
+		{"same start different increments", view{1, 2, 5}, view{1, 3, 5}, true},
+		{"disjoint elements different increments", view{0, 2, 4}, view{1, 4, 4}, false},
+		{"overlap outside copied prefix", view{0, 2, 6}, view{4, 3, 2}, false},
+		{"longer destination", view{0, 3, 3}, view{3, 3, 5}, false},
+		{"reversed prefix overlaps", view{0, -1, 5}, view{3, 1, 2}, true},
+		{"reversed prefix disjoint", view{0, -1, 5}, view{0, 1, 2}, false},
+		{"reversed nonunit prefix disjoint", view{1, -3, 5}, view{0, 2, 3}, false},
+		{"reversed nonunit prefix overlaps", view{1, -3, 5}, view{0, 5, 3}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			data := make([]float64, 17)
+			for i := range data {
+				data[i] = float64(i + 1)
+			}
+			newView := func(v view) *VecDense {
+				var vec VecDense
+				inc := v.inc
+				if inc < 0 {
+					inc = -inc
+				}
+				vec.SetRawVector(blas64.Vector{N: v.n, Inc: inc, Data: data[v.start:]})
+				return &vec
+			}
+			want := append([]float64(nil), data...)
+			wantN := min(test.src.n, test.dst.n)
+			if !test.wantPanic {
+				for i := 0; i < wantN; i++ {
+					j := i * test.src.inc
+					if test.src.inc < 0 {
+						j = (i - test.src.n + 1) * test.src.inc
+					}
+					want[test.dst.start+i*test.dst.inc] = data[test.src.start+j]
+				}
+			}
+			var n int
+			panicked, message := panics(func() {
+				var src Vector = newView(test.src)
+				if test.src.inc < 0 {
+					src = reverseRawVector{src.(*VecDense)}
+				}
+				n = newView(test.dst).CopyVec(src)
+			})
+			if panicked != test.wantPanic || panicked && message != mismatchedStrides {
+				t.Errorf("unexpected panic: %t (%s)", panicked, message)
+			}
+			if !test.wantPanic && n != wantN {
+				t.Errorf("unexpected count: got %d, want %d", n, wantN)
+			}
+			if !reflect.DeepEqual(data, want) {
+				t.Errorf("unexpected backing data: got %v, want %v", data, want)
+			}
+		})
+	}
+
+	var empty VecDense
+	nonempty := NewVecDense(1, nil)
+	if got := empty.CopyVec(nonempty); got != 0 {
+		t.Errorf("unexpected count for empty destination: %d", got)
+	}
+	if got := nonempty.CopyVec(&empty); got != 0 {
+		t.Errorf("unexpected count for empty source: %d", got)
+	}
+}
+
 func TestVecDenseAddScaled(t *testing.T) {
 	t.Parallel()
 	for _, alpha := range []float64{0, 1, -1, 2.3, -2.3} {

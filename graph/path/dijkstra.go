@@ -42,12 +42,17 @@ func DijkstraFromTo(u, t graph.Node, g traverse.Graph) (path []graph.Node, weigh
 
 func dijkstraFrom(u, t graph.Node, g traverse.Graph) Shortest {
 	var path Shortest
-	// Use the incremental version when a target is provided.
-	if h, ok := g.(graph.Graph); t == nil && ok {
-		if h.Node(u.ID()) == nil {
+	if h, ok := g.(graph.Graph); ok {
+		nu := h.Node(u.ID())
+		if nu == nil {
 			return Shortest{from: u}
 		}
-		path = newShortestFrom(u, graph.NodesOf(h.Nodes()))
+		// Use the incremental version when a target is provided.
+		if t == nil {
+			path = newShortestFrom(u, graph.NodesOf(h.Nodes()))
+		} else {
+			path = newShortestFrom(u, []graph.Node{nu})
+		}
 	} else {
 		if g.From(u.ID()) == graph.Empty {
 			return Shortest{from: u}

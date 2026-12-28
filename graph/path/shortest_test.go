@@ -124,6 +124,145 @@ func TestAllShortest(t *testing.T) {
 	}
 }
 
+func TestShortestZeroWeightCycles(t *testing.T) {
+	// Path selection is random. On the graph in issue #2185 about one
+	// walk in 25 for an affected pair used to return a nonexistent edge.
+	const trials = 1000
+	t.Run("issue2185", func(t *testing.T) {
+		g := simple.NewWeightedUndirectedGraph(0, math.Inf(1))
+		for _, e := range [][2]simple.Node{{0, 2}, {0, 4}, {2, 3}, {2, 4}, {4, 5}} {
+			g.SetWeightedEdge(g.NewWeightedEdge(e[0], e[1], 0))
+		}
+		g.SetWeightedEdge(g.NewWeightedEdge(simple.Node(0), simple.Node(5), 1))
+		testShortestPaths(t, g, trials)
+	})
+
+	t.Run("directed", func(t *testing.T) {
+		// After erasing 1→2→3→1, taking 1→4→5→3 would truncate
+		// the path at the old position of 3, inventing the edge 4→3.
+		// Taking the longer branch first would instead re-extend the
+		// path on revisiting 3, resurrecting 5 and inventing 2→5.
+		g := simple.NewWeightedDirectedGraph(0, math.Inf(1))
+		for _, e := range [][2]simple.Node{{1, 2}, {2, 3}, {1, 4}, {4, 5}, {5, 3}, {3, 1}} {
+			g.SetWeightedEdge(g.NewWeightedEdge(e[0], e[1], 0))
+		}
+		g.SetWeightedEdge(g.NewWeightedEdge(simple.Node(0), simple.Node(1), 1))
+		g.SetWeightedEdge(g.NewWeightedEdge(simple.Node(3), simple.Node(6), 1))
+		testShortestPaths(t, g, trials)
+	})
+}
+
+func TestShortestRandom(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(2185, 2185))
+	for i := range 20 {
+		// Keep graphs small so we can enumerate all shortest paths.
+		g := simple.NewWeightedDirectedGraph(0, math.Inf(1))
+		n := 4 + rnd.IntN(4)
+		for u := range n {
+			g.AddNode(simple.Node(u))
+		}
+		for u := range n {
+			for v := range n {
+				if u != v && rnd.IntN(2) == 0 {
+					g.SetWeightedEdge(g.NewWeightedEdge(simple.Node(u), simple.Node(v), float64(rnd.IntN(2))))
+				}
+			}
+		}
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			testShortestPaths(t, g, 10)
+		})
+	}
+}
+
+func testShortestPaths(t *testing.T, g graph.Weighted, trials int) {
+	nodes := graph.NodesOf(g.Nodes())
+	checkFrom := func(t *testing.T, p ShortestAlts) {
+		for _, v := range nodes {
+			paths, want := p.AllTo(v.ID())
+			for range trials {
+				path, w, _ := p.To(v.ID())
+				checkShortestPath(t, g, p.From().ID(), v.ID(), path, w, paths, want)
+			}
+		}
+	}
+	t.Run("DijkstraAllFrom", func(t *testing.T) {
+		for _, u := range nodes {
+			checkFrom(t, DijkstraAllFrom(u, g))
+		}
+	})
+	t.Run("BellmanFordAllFrom", func(t *testing.T) {
+		for _, u := range nodes {
+			p, ok := BellmanFordAllFrom(u, g)
+			if !ok {
+				t.Fatal("unexpected negative cycle")
+			}
+			checkFrom(t, p)
+		}
+	})
+
+	f, ok := FloydWarshall(g)
+	if !ok {
+		t.Fatal("unexpected negative cycle in FloydWarshall")
+	}
+	j, ok := JohnsonAllPaths(g)
+	if !ok {
+		t.Fatal("unexpected negative cycle in JohnsonAllPaths")
+	}
+	for _, test := range []struct {
+		name string
+		p    AllShortest
+	}{
+		{"DijkstraAllPaths", DijkstraAllPaths(g)},
+		{"FloydWarshall", f},
+		{"JohnsonAllPaths", j},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, u := range nodes {
+				for _, v := range nodes {
+					paths, want := test.p.AllBetween(u.ID(), v.ID())
+					for range trials {
+						path, w, _ := test.p.Between(u.ID(), v.ID())
+						checkShortestPath(t, g, u.ID(), v.ID(), path, w, paths, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+func checkShortestPath(t *testing.T, g graph.Weighted, from, to int64, path []graph.Node, w float64, paths [][]graph.Node, want float64) {
+	if w != want {
+		t.Fatalf("unexpected weight for %d→%d: got %v want %v", from, to, w, want)
+	}
+	if math.IsInf(w, 1) && path == nil && len(paths) == 0 {
+		return
+	}
+	if len(path) == 0 || path[0].ID() != from || path[len(path)-1].ID() != to {
+		t.Fatalf("wrong endpoints for %d→%d: %v", from, to, path)
+	}
+	var sum float64
+	seen := make(map[int64]bool)
+	for i, v := range path {
+		if seen[v.ID()] {
+			t.Fatalf("repeated node %d in path %v", v.ID(), path)
+		}
+		seen[v.ID()] = true
+		if i != 0 {
+			weight, ok := g.Weight(path[i-1].ID(), v.ID())
+			if !ok {
+				t.Fatalf("missing edge %d→%d in path %v", path[i-1].ID(), v.ID(), path)
+			}
+			sum += weight
+		}
+	}
+	if sum != w {
+		t.Fatalf("weight of path %v is %v, reported %v", path, sum, w)
+	}
+	if !slices.ContainsFunc(paths, func(p []graph.Node) bool { return isSamePath(p, path) }) {
+		t.Fatalf("path %v not among shortest paths %v", path, paths)
+	}
+}
+
 // allShortest implements an allocation-naive AllBetween.
 type allShortest AllShortest
 

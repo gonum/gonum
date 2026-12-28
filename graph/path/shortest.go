@@ -386,11 +386,12 @@ func (p ShortestAlts) To(vid int64) (path []graph.Node, weight float64, unique b
 			} else {
 				next = c[0]
 			}
-			if seen[next] >= 0 {
-				path = path[:seen[next]]
+			if idx := seen[next]; idx >= 0 {
+				path = removeCycle(path, idx, seen, p.indexOf)
+			} else {
+				seen[next] = len(path)
+				path = append(path, p.nodes[next])
 			}
-			seen[next] = len(path)
-			path = append(path, p.nodes[next])
 			to = next
 		}
 		weight = p.dist[p.indexOf[vid]]
@@ -398,6 +399,15 @@ func (p ShortestAlts) To(vid int64) (path []graph.Node, weight float64, unique b
 
 	slices.Reverse(path)
 	return path, weight, unique
+}
+
+// removeCycle keeps the node at idx and forgets the positions of the
+// discarded nodes so they can be visited again.
+func removeCycle(path []graph.Node, idx int, seen []int, indexOf map[int64]int) []graph.Node {
+	for _, n := range path[idx+1:] {
+		seen[indexOf[n.ID()]] = -1
+	}
+	return path[:idx+1]
 }
 
 // AllTo returns all shortest paths to v and the weight of the paths. Paths
@@ -663,11 +673,12 @@ func (p AllShortest) Between(uid, vid int64) (path []graph.Node, weight float64,
 		} else {
 			next = c[0]
 		}
-		if seen[next] >= 0 {
-			path = path[:seen[next]]
+		if idx := seen[next]; idx >= 0 {
+			path = removeCycle(path, idx, seen, p.indexOf)
+		} else {
+			seen[next] = len(path)
+			path = append(path, p.nodes[next])
 		}
-		seen[next] = len(path)
-		path = append(path, p.nodes[next])
 		if p.forward {
 			from = next
 		} else {

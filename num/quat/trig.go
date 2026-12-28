@@ -106,7 +106,6 @@ func Acos(q Number) Number {
 }
 
 // Acosh returns the inverse hyperbolic cosine of q.
-// For real q below 1, Acosh returns the principal value in the 1,i plane.
 func Acosh(q Number) Number {
 	if _, uv := split(q); uv == zero {
 		switch {

@@ -7,7 +7,6 @@ package network
 import (
 	"math"
 
-	"gonum.org/v1/gonum/floats/scalar"
 	"gonum.org/v1/gonum/graph"
 	"gonum.org/v1/gonum/graph/internal/linear"
 	"gonum.org/v1/gonum/graph/simple"
@@ -20,8 +19,8 @@ import (
 // MaxFlowDinic will panic if s and t are the same node or g has any
 // reachable negative edge weight.
 //
-// The eps parameter specifies an absolute tolerance for treating tiny flow
-// updates as zero. If eps is negative a default of 1e-12 is used.
+// The eps parameter specifies an absolute tolerance for treating tiny residual
+// capacities as zero. If eps is negative a default of 1e-12 is used.
 //
 // [Dinic's algorithm]: https://en.wikipedia.org/wiki/Dinic%27s_algorithm
 func MaxFlowDinic(g graph.WeightedDirected, s, t graph.Node, eps float64) float64 {
@@ -35,12 +34,8 @@ func MaxFlowDinic(g graph.WeightedDirected, s, t graph.Node, eps float64) float6
 		eps = 1e-12
 	}
 	var maxFlow float64
-	for canReachTargetInLevelGraph(r, s, t, parents) {
-		flow := computeBlockingPath(r, s, t, parents)
-		if scalar.EqualWithinAbs(flow, 0, eps) {
-			break
-		}
-		maxFlow += flow
+	for canReachTargetInLevelGraph(r, s, t, parents, eps) {
+		maxFlow += computeBlockingPath(r, s, t, parents)
 	}
 	return maxFlow
 }
@@ -86,8 +81,9 @@ func initializeResidualGraph(g graph.WeightedDirected) *simple.WeightedDirectedG
 
 // canReachTargetInLevelGraph builds a level graph using BFS on residualGraph.
 // It records, for each reachable node, the list of parents at the previous level.
-// It returns whether target is reachable from source via positive-capacity edges.
-func canReachTargetInLevelGraph(r *simple.WeightedDirectedGraph, s, t graph.Node, parents [][]int64) bool {
+// It returns whether target is reachable from source via edges with capacity
+// greater than eps.
+func canReachTargetInLevelGraph(r *simple.WeightedDirectedGraph, s, t graph.Node, parents [][]int64, eps float64) bool {
 	// Reset parents slices in place.
 	for i := range parents {
 		parents[i] = parents[i][:0]
@@ -106,11 +102,11 @@ func canReachTargetInLevelGraph(r *simple.WeightedDirectedGraph, s, t graph.Node
 	for queue.Len() > 0 {
 		pid := queue.Dequeue().ID()
 
-		// Explore all outgoing edges with capacity > 0.
+		// Explore all outgoing edges with capacity > eps.
 		for it := r.From(pid); it.Next(); {
 			cid := it.Node().ID()
 			capacity, ok := r.Weight(pid, cid)
-			if !ok || capacity <= 0 {
+			if !ok || capacity <= eps {
 				continue
 			}
 			// First time we visit cid: set its level and record p.

@@ -199,6 +199,51 @@ var dinicTests = []struct {
 			{s: simple.Node(0), t: simple.Node(5), want: 0},
 		},
 	},
+	{
+		name: "capacity_below_tolerance",
+		g: func() graph.WeightedDirected {
+			g := simple.NewWeightedDirectedGraph(0, 0)
+			// The shortest path, 0->2, has a capacity below the
+			// tolerance used in TestMaxFlowDinic.
+			for _, e := range []simple.WeightedEdge{
+				{F: simple.Node(0), T: simple.Node(2), W: 1e-13},
+				{F: simple.Node(0), T: simple.Node(1), W: 100},
+				{F: simple.Node(1), T: simple.Node(2), W: 100},
+			} {
+				g.SetWeightedEdge(e)
+			}
+			return g
+		}(),
+		testFlows: []testFlow{
+			{s: simple.Node(0), t: simple.Node(2), want: 100},
+		},
+	},
+	{
+		name: "rounding_residue",
+		g: func() graph.WeightedDirected {
+			g := simple.NewWeightedDirectedGraph(0, 0)
+			// Augmenting 0->3->5 and then 0->3->1->5 leaves a rounding
+			// residue of about 1e-17 on 3->1, which is then on the next
+			// shortest path, 0->4->3->1->5.
+			for _, e := range []simple.WeightedEdge{
+				{F: simple.Node(0), T: simple.Node(3), W: 0.3},
+				{F: simple.Node(0), T: simple.Node(4), W: 0.6},
+				{F: simple.Node(1), T: simple.Node(5), W: 1.2},
+				{F: simple.Node(2), T: simple.Node(1), W: 1},
+				{F: simple.Node(3), T: simple.Node(1), W: 0.1},
+				{F: simple.Node(3), T: simple.Node(2), W: 0.4},
+				{F: simple.Node(3), T: simple.Node(5), W: 0.2},
+				{F: simple.Node(4), T: simple.Node(3), W: 0.4},
+			} {
+				g.SetWeightedEdge(e)
+			}
+			return g
+		}(),
+		testFlows: []testFlow{
+			// The minimum cut is {0->3, 4->3}.
+			{s: simple.Node(0), t: simple.Node(5), want: 0.7},
+		},
+	},
 }
 
 type testFlow struct {

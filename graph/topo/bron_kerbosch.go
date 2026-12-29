@@ -32,12 +32,12 @@ func DegeneracyOrdering(g graph.Undirected) (order []graph.Node, cores [][]graph
 func KCore(k int, g graph.Undirected) []graph.Node {
 	order, offsets := degeneracyOrdering(g)
 
-	if k > len(offsets) {
-		k = len(offsets)
-	}
 	var offset int
-	for _, n := range offsets[:k] {
+	for _, n := range offsets[:min(k, len(offsets))] {
 		offset += n
+	}
+	if len(order)-offset == 0 {
+		return nil
 	}
 	core := make([]graph.Node, len(order)-offset)
 	copy(core, order[offset:])

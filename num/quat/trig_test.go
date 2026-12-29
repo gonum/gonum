@@ -292,8 +292,12 @@ var acoshTests = []struct {
 	q    Number
 	want Number
 }{
-	{q: Number{}, want: Number{Real: math.Pi / 2}},
+	{q: Number{}, want: Number{Imag: math.Pi / 2}},
+	{q: Number{Real: 0.5}, want: Number{Imag: math.Pi / 3}},
+	{q: Number{Real: -1}, want: Number{Imag: math.Pi}},
+	{q: Number{Real: -2}, want: Number{Real: math.Acosh(2), Imag: math.Pi}},
 	{q: Number{Real: 1}, want: Number{Real: math.Acosh(1)}},
+	{q: Number{Real: 2}, want: Number{Real: math.Acosh(2)}},
 	{q: Number{Imag: 1}, want: Number{Real: real(cmplx.Acosh(1i)), Imag: imag(cmplx.Acosh(1i))}},
 	{q: Number{Jmag: 1}, want: Number{Real: real(cmplx.Acosh(1i)), Jmag: imag(cmplx.Acosh(1i))}},
 	{q: Number{Kmag: 1}, want: Number{Real: real(cmplx.Acosh(1i)), Kmag: imag(cmplx.Acosh(1i))}},

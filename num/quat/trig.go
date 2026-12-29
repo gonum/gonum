@@ -107,6 +107,16 @@ func Acos(q Number) Number {
 
 // Acosh returns the inverse hyperbolic cosine of q.
 func Acosh(q Number) Number {
+	if _, uv := split(q); uv == zero {
+		switch {
+		case q.Real < -1:
+			return Number{Real: math.Acosh(-q.Real), Imag: math.Pi}
+		case q.Real < 1:
+			return Number{Imag: math.Acos(q.Real)}
+		default:
+			return lift(math.Acosh(q.Real))
+		}
+	}
 	w := Acos(q)
 	_, uv := split(w)
 	if uv == zero {

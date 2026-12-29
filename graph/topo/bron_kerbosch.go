@@ -27,13 +27,17 @@ func DegeneracyOrdering(g graph.Undirected) (order []graph.Node, cores [][]graph
 }
 
 // KCore returns the k-core of the undirected graph g with nodes in an
-// optimal ordering for the coloring number.
+// optimal ordering for the coloring number. If k is greater than the
+// degeneracy of g, the returned core is empty.
 func KCore(k int, g graph.Undirected) []graph.Node {
 	order, offsets := degeneracyOrdering(g)
 
 	var offset int
-	for _, n := range offsets[:k] {
+	for _, n := range offsets[:min(k, len(offsets))] {
 		offset += n
+	}
+	if len(order)-offset == 0 {
+		return nil
 	}
 	core := make([]graph.Node, len(order)-offset)
 	copy(core, order[offset:])

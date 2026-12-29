@@ -366,20 +366,20 @@ func TestCopyVecOverlap(t *testing.T) {
 		src, dst  view
 		wantPanic bool
 	}{
-		{"shift right", view{0, 3, 4}, view{3, 3, 4}, false},
-		{"shift left", view{3, 3, 4}, view{0, 3, 4}, false},
-		{"unit increment", view{0, 1, 6}, view{1, 1, 6}, false},
-		{"identical views", view{1, 3, 4}, view{1, 3, 4}, false},
+		{"shift_right", view{0, 3, 4}, view{3, 3, 4}, false},
+		{"shift_left", view{3, 3, 4}, view{0, 3, 4}, false},
+		{"unit_increment", view{0, 1, 6}, view{1, 1, 6}, false},
+		{"identical_views", view{1, 3, 4}, view{1, 3, 4}, false},
 		{"interleaved", view{0, 3, 4}, view{1, 3, 4}, false},
-		{"different increments", view{0, 2, 5}, view{1, 3, 5}, true},
-		{"same start different increments", view{1, 2, 5}, view{1, 3, 5}, true},
-		{"disjoint elements different increments", view{0, 2, 4}, view{1, 4, 4}, false},
-		{"overlap outside copied prefix", view{0, 2, 6}, view{4, 3, 2}, false},
-		{"longer destination", view{0, 3, 3}, view{3, 3, 5}, false},
-		{"reversed prefix overlaps", view{0, -1, 5}, view{3, 1, 2}, true},
-		{"reversed prefix disjoint", view{0, -1, 5}, view{0, 1, 2}, false},
-		{"reversed nonunit prefix disjoint", view{1, -3, 5}, view{0, 2, 3}, false},
-		{"reversed nonunit prefix overlaps", view{1, -3, 5}, view{0, 5, 3}, true},
+		{"different_increments", view{0, 2, 5}, view{1, 3, 5}, true},
+		{"same_start_different_increments", view{1, 2, 5}, view{1, 3, 5}, true},
+		{"disjoint_elements_different_increments", view{0, 2, 4}, view{1, 4, 4}, false},
+		{"overlap_outside_copied_prefix", view{0, 2, 6}, view{4, 3, 2}, false},
+		{"longer_destination", view{0, 3, 3}, view{3, 3, 5}, false},
+		{"reversed_prefix_overlaps", view{0, -1, 5}, view{3, 1, 2}, true},
+		{"reversed_prefix_disjoint", view{0, -1, 5}, view{0, 1, 2}, false},
+		{"reversed_nonunit_prefix_disjoint", view{1, -3, 5}, view{0, 2, 3}, false},
+		{"reversed_nonunit_prefix_overlaps", view{1, -3, 5}, view{0, 5, 3}, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			data := make([]float64, 17)

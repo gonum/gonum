@@ -4,7 +4,11 @@
 
 package mathext
 
-import "gonum.org/v1/gonum/mathext/internal/cephes"
+import (
+	"math"
+
+	"gonum.org/v1/gonum/mathext/internal/cephes"
+)
 
 // RegIncBeta returns the value of the regularized incomplete beta function
 // I(x;a,b). It is defined as
@@ -15,6 +19,10 @@ import "gonum.org/v1/gonum/mathext/internal/cephes"
 // The domain of definition is 0 <= x <= 1, and the parameters a and b must be positive.
 // For other values of x, a, and b RegIncBeta will panic.
 func RegIncBeta(a, b float64, x float64) float64 {
+	// The beta density with equal shape parameters is symmetric about 0.5.
+	if x == 0.5 && a == b && a > 0 && !math.IsInf(a, 1) {
+		return 0.5
+	}
 	return cephes.Incbet(a, b, x)
 }
 

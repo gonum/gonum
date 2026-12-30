@@ -24,6 +24,8 @@ TEXT ·L1NormInc(SB), NOSPLIT, $0
 	PXOR  X7, X7
 	CMPQ  CX, $0           // if CX == 0 { return 0 }
 	JE    absum_end
+	CMPQ  incX+32(FP), $0 // a zero increment has no elements to sum
+	JE    absum_end
 	MOVQ  CX, BX
 	ANDQ  $7, BX           // BX = n % 8
 	SHRQ  $3, CX           // CX = floor( n / 8 )
@@ -85,6 +87,27 @@ absum_tail: // do {
 	ADDQ  AX, SI     // i++
 	LOOP  absum_tail // } while --CX > 0
 
-absum_end: // return p_sum_0
+absum_end:
+	UCOMISD X0, X0
+	JP      absum_rescan
+
+absum_return: // return p_sum_0
 	MOVSD X0, sum+40(FP)
 	RET
+
+// Adding or subtracting an infinite input to an infinite partial sum can
+// produce NaN. Recompute with absolute values, preserving any input NaN.
+absum_rescan:
+	MOVQ    x_base+0(FP), SI
+	MOVQ    n+24(FP), CX
+	PXOR    X0, X0
+	PCMPEQL X1, X1
+	PSRLQ   $1, X1
+
+absum_rescan_loop:
+	MOVSD (SI), X2
+	ANDPD X1, X2
+	ADDSD X2, X0
+	ADDQ  AX, SI
+	LOOP  absum_rescan_loop
+	JMP   absum_return

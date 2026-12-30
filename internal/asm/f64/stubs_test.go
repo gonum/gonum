@@ -5,6 +5,7 @@
 package f64_test
 
 import (
+	"math"
 	"testing"
 
 	"gonum.org/v1/gonum/floats/scalar"
@@ -61,6 +62,65 @@ func TestL1NormInc(t *testing.T) {
 			t.Errorf("Test %d L1NormInc error Got: %f Expected: %f", j, ret, v.want)
 		}
 		checkValidIncGuard(t, v.x, src_gd, v.inc, g_ln)
+	}
+}
+
+func TestL1NormNonFinite(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		values []float64
+		want   float64
+	}{
+		{name: "positive infinity", values: []float64{inf}, want: inf},
+		{name: "negative infinity", values: []float64{-inf}, want: inf},
+		{name: "mixed infinities", values: []float64{inf, -inf}, want: inf},
+		{name: "overflow then infinity", values: []float64{math.MaxFloat64, math.MaxFloat64, inf}, want: inf},
+		{name: "infinity then NaN", values: []float64{inf, nan}, want: nan},
+		{name: "NaN then infinity", values: []float64{nan, inf}, want: nan},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			// Exercise scalar tails, the eight-element unrolled loop, and both together.
+			for _, n := range []int{2, 7, 8, 9, 15, 16, 17, 32} {
+				x := make([]float64, n)
+				for i := range x {
+					x[i] = test.values[i%len(test.values)]
+				}
+				if got := L1Norm(x); !scalar.Same(got, test.want) {
+					t.Errorf("L1Norm length %d: got %g, want %g", n, got, test.want)
+				}
+				for _, inc := range []int{1, 2, 3} {
+					strided := make([]float64, (n-1)*inc+1)
+					for i, value := range x {
+						strided[i*inc] = value
+					}
+					if got := L1NormInc(strided, n, inc); !scalar.Same(got, test.want) {
+						t.Errorf("L1NormInc length %d, increment %d: got %g, want %g", n, inc, got, test.want)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestL1NormIncLargeStride(t *testing.T) {
+	// This positive stride wraps its byte offset to zero on amd64. A single
+	// element does not use the offset, so it must still be included in the sum.
+	inc := int(^uint(0)>>3) + 1
+	for _, value := range []float64{3, -3, inf, -inf, nan} {
+		want := math.Abs(value)
+		if got := L1NormInc([]float64{value}, 1, inc); !scalar.Same(got, want) {
+			t.Errorf("L1NormInc value %g, increment %d: got %g, want %g", value, inc, got, want)
+		}
+	}
+}
+
+func TestL1NormIncZeroStride(t *testing.T) {
+	for _, n := range []int{1, 7, 8, 9, 16} {
+		for _, x := range [][]float64{{3}, nil} {
+			if got := L1NormInc(x, n, 0); got != 0 {
+				t.Errorf("L1NormInc length %d, zero increment: got %g, want 0", n, got)
+			}
+		}
 	}
 }
 

@@ -309,6 +309,14 @@ func bhattacharyyaCoeff(p, q []float64) float64 {
 	for i, a := range p {
 		bc += math.Sqrt(a * q[i])
 	}
+	// The coefficient is at most 1 for probability distributions, but
+	// rounding can push the sum slightly above 1 when p and q are equal
+	// or nearly so. Clamp it so that Hellinger does not take the square
+	// root of a negative number and Bhattacharyya does not return a
+	// negative distance.
+	if bc > 1 {
+		return 1
+	}
 	return bc
 }
 

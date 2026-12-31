@@ -57,6 +57,8 @@ var logTests = []struct {
 	want Number
 }{
 	{q: Number{}, want: Number{Real: -inf}},
+	{q: Number{Real: -1}, want: Number{Imag: math.Pi}},
+	{q: Number{Real: -2}, want: Number{Real: math.Ln2, Imag: math.Pi}},
 	// Expected velues below are from pyquaternion.
 	{
 		q:    Number{Real: 1, Imag: 1, Jmag: 1, Kmag: 1},
@@ -100,6 +102,8 @@ var powTests = []struct {
 	want Number
 }{
 	{q: Number{}, r: Number{}, want: Number{Real: 1}},
+	{q: Number{Real: -2}, r: Number{Real: 2}, want: Number{Real: 4}},
+	{q: Number{Real: -2}, r: Number{Real: 3}, want: Number{Real: -8}},
 	// Expected velues below are from pyquaternion.
 	// pyquaternion does not support quaternion powers.
 	// TODO(kortschak): Add non-real r cases.
@@ -196,6 +200,8 @@ var powRealTests = []struct {
 	want Number
 }{
 	{q: Number{}, r: 0, want: Number{Real: 1}},
+	{q: Number{Real: -2}, r: 2, want: Number{Real: 4}},
+	{q: Number{Real: -2}, r: 3, want: Number{Real: -8}},
 	{
 		q: Number{Real: 1, Imag: 1, Jmag: 1, Kmag: 1}, r: 2,
 		want: Number{Real: -2, Imag: 2, Jmag: 2, Kmag: 2},
@@ -288,6 +294,7 @@ var sqrtTests = []struct {
 	want Number
 }{
 	{q: Number{}, want: Number{}},
+	{q: Number{Real: -4}, want: Number{Imag: 2}},
 	// Expected velues below are from pyquaternion.
 	{
 		q:    Number{Real: 1, Imag: 1, Jmag: 1, Kmag: 1},

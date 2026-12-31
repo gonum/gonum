@@ -26,6 +26,9 @@ func Exp(q Number) Number {
 func Log(q Number) Number {
 	w, uv := split(q)
 	if uv == zero {
+		if w < 0 {
+			return Number{Real: math.Log(-w), Imag: math.Pi}
+		}
 		return lift(math.Log(w))
 	}
 	v := Abs(uv)

@@ -355,21 +355,17 @@ func ExampleEntropy() {
 }
 
 func ExampleExKurtosis() {
-	fmt.Println(`Kurtosis is a measure of the 'peakedness' of a distribution, and the
-excess kurtosis is the kurtosis above or below that of the standard normal
-distribution`)
 	x := []float64{5, 4, -3, -2}
-	kurt := ExKurtosis(x, nil)
-	fmt.Printf("ExKurtosis = %.5f\n", kurt)
+	m2 := Moment(2, x, nil)
+	fmt.Printf("Uncorrected excess kurtosis: %.5f\n", Moment(4, x, nil)/(m2*m2)-3)
+	fmt.Printf("Bias-corrected excess kurtosis: %.5f\n", ExKurtosis(x, nil))
+
 	weights := []float64{1, 2, 3, 5}
-	wKurt := ExKurtosis(x, weights)
-	fmt.Printf("Weighted ExKurtosis is %.4f", wKurt)
+	fmt.Printf("With frequency weights: %.4f\n", ExKurtosis(x, weights))
 	// Output:
-	// Kurtosis is a measure of the 'peakedness' of a distribution, and the
-	// excess kurtosis is the kurtosis above or below that of the standard normal
-	// distribution
-	// ExKurtosis = -5.41200
-	// Weighted ExKurtosis is -0.6779
+	// Uncorrected excess kurtosis: -1.92160
+	// Bias-corrected excess kurtosis: -5.41200
+	// With frequency weights: -0.6779
 }
 
 func TestExKurtosis(t *testing.T) {

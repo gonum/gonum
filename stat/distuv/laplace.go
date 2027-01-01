@@ -70,7 +70,7 @@ func (l *Laplace) Fit(samples, weights []float64) {
 		sortedSamples = make([]float64, len(samples))
 		copy(sortedSamples, samples)
 		if weights != nil {
-			sortedWeights = make([]float64, len(weights))
+			sortedWeights = make([]float64, len(samples))
 			copy(sortedWeights, weights)
 		}
 

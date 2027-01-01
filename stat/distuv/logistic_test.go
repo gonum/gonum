@@ -111,12 +111,14 @@ func TestLogisticTails(t *testing.T) {
 	for _, test := range []struct{ z, want float64 }{
 		{40, 4.248354255291589e-18},
 		{710, 4.47628622567513e-309},
+		{745, math.SmallestNonzeroFloat64},
+		{746, 0},
 	} {
 		lo, hi := l.Mu-l.S*test.z, l.Mu+l.S*test.z
-		if got := l.CDF(lo); !scalar.EqualWithinRel(got, test.want, 1e-14) {
+		if got := l.CDF(lo); !scalar.EqualWithinULP(got, test.want, 2) || (got == 0) != (test.want == 0) {
 			t.Errorf("CDF(%g) = %g, want %g", lo, got, test.want)
 		}
-		if got := l.Survival(hi); !scalar.EqualWithinRel(got, test.want, 1e-14) {
+		if got := l.Survival(hi); !scalar.EqualWithinULP(got, test.want, 2) || (got == 0) != (test.want == 0) {
 			t.Errorf("Survival(%g) = %g, want %g", hi, got, test.want)
 		}
 	}

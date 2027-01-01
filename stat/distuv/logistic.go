@@ -30,6 +30,12 @@ func (l Logistic) CDF(x float64) float64 {
 // logisticCDF evaluates the standard logistic CDF using a non-positive
 // exponent so that a representable tail probability is not lost to overflow.
 func logisticCDF(z float64) float64 {
+	// In the subnormal range Exp can round to zero prematurely.
+	// Halve the exponent so only the final product can underflow.
+	if z < -1022*math.Ln2 {
+		e := math.Exp(z / 2)
+		return e * e // 1 + exp(z) rounds to 1 here.
+	}
 	if z < 0 {
 		e := math.Exp(z)
 		return e / (1 + e)

@@ -41,8 +41,6 @@ const (
 	// initPosTol is the tolerance on the initial condition being feasible. Strictly,
 	// the x should be positive, but instead it must be greater than -initPosTol.
 	initPosTol = 1e-13
-	// blandNegTol is the tolerance on the value being greater than 0 in the bland test.
-	blandNegTol = 1e-14
 	// rRoundTol is the tolerance for rounding values to zero when testing if
 	// constraints are met.
 	rRoundTol = 1e-13
@@ -269,8 +267,8 @@ func simplex(initialBasic []int, c []float64, A mat.Matrix, b []float64, tol flo
 
 		// Replace the basic index along the tightest constraint.
 		replace := floats.MinIdx(move)
-		if move[replace] <= 0 {
-			replace, minIdx, err = replaceBland(A, ab, xb, basicIdxs, nonBasicIdx, r, move)
+		if degenerate(move[replace], xb[replace]) {
+			replace, minIdx, err = replaceBland(A, ab, xb, basicIdxs, nonBasicIdx, r, move, tol)
 			if err != nil {
 				if err == ErrUnbounded {
 					return math.Inf(-1), nil, nil, ErrUnbounded
@@ -344,15 +342,32 @@ func computeMove(move []float64, minIdx int, A mat.Matrix, ab *mat.Dense, xb []f
 	return nil
 }
 
-// replaceBland uses the Bland rule to find the indices to swap if the minimum
-// move is 0. The indices to be swapped are replace and minIdx (following the
-// nomenclature in the main routine).
-func replaceBland(A mat.Matrix, ab *mat.Dense, xb []float64, basicIdxs, nonBasicIdx []int, r, move []float64) (replace, minIdx int, err error) {
-	m, _ := A.Dims()
-	// Use the traditional bland rule, except don't replace a constraint which
-	// causes the new ab to be singular.
-	for i, v := range r {
-		if v > -blandNegTol {
+// A degenerate pivot can have a small positive step due to roundoff.
+// Check the basic variable as well: a small ratio can also result from
+// a large pivot coefficient, in which case the minimum ratio matters.
+func degenerate(step, basic float64) bool {
+	return step <= blandZeroTol && basic <= blandZeroTol
+}
+
+// replaceBland uses Bland's rule to choose the leaving and entering
+// variables for a degenerate pivot, skipping ill-conditioned bases.
+func replaceBland(A mat.Matrix, ab *mat.Dense, xb []float64, basicIdxs, nonBasicIdx []int, r, move []float64, tol float64) (replace, minIdx int, err error) {
+	m, n := A.Dims()
+	// Bland's rule uses the original variable indices. After a pivot the
+	// positions in basicIdxs and nonBasicIdx are no longer in that order.
+	// Map each variable to its position in [basicIdxs, nonBasicIdx].
+	pos := make([]int, n)
+	for i, j := range basicIdxs {
+		pos[j] = i
+	}
+	for i, j := range nonBasicIdx {
+		pos[j] = m + i
+	}
+
+	// Only enter variables whose reduced cost would prevent convergence.
+	for _, j := range pos {
+		i := j - m
+		if i < 0 || r[i] >= -tol {
 			continue
 		}
 		minIdx = i
@@ -362,14 +377,13 @@ func replaceBland(A mat.Matrix, ab *mat.Dense, xb []float64, basicIdxs, nonBasic
 			return -1, -1, err
 		}
 		replace = floats.MinIdx(move)
-		if math.Abs(move[replace]) > blandZeroTol {
-			// Large enough that it shouldn't be a problem
+		if !degenerate(move[replace], xb[replace]) {
 			return replace, minIdx, nil
 		}
 		// Find a zero index where replacement is non-singular.
 		biCopy := make([]int, len(basicIdxs))
-		for replace, v := range move {
-			if v > blandZeroTol {
+		for _, replace := range pos {
+			if replace >= m || !degenerate(move[replace], xb[replace]) {
 				continue
 			}
 			copy(biCopy, basicIdxs)

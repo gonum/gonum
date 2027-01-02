@@ -648,12 +648,16 @@ func Entropy(p []float64) float64 {
 	return e
 }
 
-// ExKurtosis returns the population excess kurtosis of the sample.
-// The kurtosis is defined by the 4th moment of the mean divided by the squared
-// variance. The excess kurtosis subtracts 3.0 so that the excess kurtosis of
-// the normal distribution is zero.
-// If weights is nil then all of the weights are 1. If weights is not nil, then
-// len(x) must equal len(weights).
+// ExKurtosis returns the bias-corrected sample excess kurtosis of x.
+// Let m2 and m4 be the second and fourth central moments computed by [Moment],
+// and let g2 = m4/m2² - 3 be the uncorrected sample excess kurtosis.
+// ExKurtosis returns
+//
+//	(n-1) * ((n+1)*g2 + 6) / ((n-2)*(n-3))
+//
+// where n is the sum of the frequency weights. The estimate requires n > 3
+// and nonzero variance. If weights is nil, all weights are 1 and n is len(x).
+// Otherwise, len(x) must equal len(weights).
 func ExKurtosis(x, weights []float64) float64 {
 	mean, std := MeanStdDev(x, weights)
 	if weights == nil {

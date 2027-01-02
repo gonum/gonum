@@ -96,6 +96,13 @@ func Asin(q Number) Number {
 
 // Asinh returns the inverse hyperbolic sine of q.
 func Asinh(q Number) Number {
+	if w, uv := split(q); w == 0 {
+		// 1+q² is a negative real here, and its square root
+		// must be parallel to uv.
+		if v := Abs(uv); v > 1 {
+			return join(math.Acosh(v), Scale(math.Pi/2, unit(uv)))
+		}
+	}
 	return Log(Add(q, Sqrt(Add(Number{Real: 1}, Mul(q, q)))))
 }
 
@@ -136,6 +143,11 @@ func Atan(q Number) Number {
 		return lift(math.Atan(w))
 	}
 	u := unit(uv)
+	if v := Abs(uv); w == 0 && v > 1 {
+		// The argument of the logarithm below is a negative real
+		// here, and its logarithm must be parallel to uv.
+		return join(-math.Pi/2, Scale(math.Atanh(1/v), u))
+	}
 	return Mul(Mul(lift(0.5), u), Log(Mul(Add(u, q), Inv(Sub(u, q)))))
 }
 

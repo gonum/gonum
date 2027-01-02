@@ -236,6 +236,10 @@ var asinhTests = []struct {
 	{q: Number{Imag: 1}, want: Number{Imag: math.Pi / 2}},
 	{q: Number{Jmag: 1}, want: Number{Jmag: math.Pi / 2}},
 	{q: Number{Kmag: 1}, want: Number{Kmag: math.Pi / 2}},
+	{q: Number{Imag: 2}, want: Number{Real: real(cmplx.Asinh(2i)), Imag: imag(cmplx.Asinh(2i))}},
+	{q: Number{Imag: -2}, want: Number{Real: real(cmplx.Asinh(-2i)), Imag: imag(cmplx.Asinh(-2i))}},
+	{q: Number{Jmag: 2}, want: Number{Real: real(cmplx.Asinh(2i)), Jmag: imag(cmplx.Asinh(2i))}},
+	{q: Number{Kmag: 2}, want: Number{Real: real(cmplx.Asinh(2i)), Kmag: imag(cmplx.Asinh(2i))}},
 	{q: Number{1, 1, 1, 1}, want: func() Number {
 		q := Number{1, 1, 1, 1}
 		return Log(Add(q, Sqrt(Add(Mul(q, q), Number{Real: 1}))))
@@ -329,6 +333,10 @@ var atanTests = []struct {
 	want Number
 }{
 	{q: Number{}, want: Number{}},
+	{q: Number{Imag: 2}, want: Number{Real: real(cmplx.Atan(2i)), Imag: imag(cmplx.Atan(2i))}},
+	{q: Number{Imag: -2}, want: Number{Real: real(cmplx.Atan(-2i)), Imag: imag(cmplx.Atan(-2i))}},
+	{q: Number{Jmag: 2}, want: Number{Real: real(cmplx.Atan(2i)), Jmag: imag(cmplx.Atan(2i))}},
+	{q: Number{Kmag: 2}, want: Number{Real: real(cmplx.Atan(2i)), Kmag: imag(cmplx.Atan(2i))}},
 	{q: Number{Real: 1}, want: Number{Real: math.Pi / 4}},
 	{q: Number{Imag: 0.5}, want: Number{Real: real(cmplx.Atan(0.5i)), Imag: imag(cmplx.Atan(0.5i))}},
 	{q: Number{Jmag: 0.5}, want: Number{Real: real(cmplx.Atan(0.5i)), Jmag: imag(cmplx.Atan(0.5i))}},

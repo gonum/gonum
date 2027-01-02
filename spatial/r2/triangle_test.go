@@ -153,3 +153,22 @@ func TestTriangleCentroid(t *testing.T) {
 		}
 	}
 }
+
+func TestTriangleAreaCollinear(t *testing.T) {
+	const tol = 1e-5
+	// The vertices are a, a+d and a+3d, so the area is zero.
+	tris := []Triangle{{{1, 2}, {6, 5}, {16, 11}}}
+	rnd := rand.New(rand.NewPCG(1, 1))
+	f := func() float64 { return float64(rnd.IntN(10)) }
+	for i := 0; i < 100; i++ {
+		a := Vec{X: f(), Y: f()}
+		d := Vec{X: f(), Y: f()}
+		tris = append(tris, Triangle{a, Add(a, d), Add(a, Scale(3, d))})
+	}
+	for _, tri := range tris {
+		got := tri.Area()
+		if math.IsNaN(got) || math.Abs(got) > tol {
+			t.Errorf("unexpected area for collinear vertices %v: got %g, want 0", tri, got)
+		}
+	}
+}

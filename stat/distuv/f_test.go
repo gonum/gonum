@@ -149,3 +149,30 @@ func TestFUndefined(t *testing.T) {
 		}
 	}
 }
+
+func TestFSurvival(t *testing.T) {
+	t.Parallel()
+	// Reference values from mpmath at 40 digits. Far in the upper tail one
+	// minus the CDF keeps no digits below the spacing of floats near 1.
+	for _, test := range []struct {
+		d1, d2, x, want float64
+	}{
+		{d1: 3, d2: 7, x: 1e5, want: 1.4285695505804221e-16},
+		{d1: 3, d2: 7, x: 1e3, want: 1.4158089705381286e-9},
+		{d1: 2, d2: 5, x: 50, want: 0.00049482514792742037},
+		{d1: 4, d2: 10, x: 10, want: 0.0016},
+		{d1: 3, d2: 7, x: 1, want: 0.44707961346848356},
+		{d1: 3, d2: 7, x: 0.1, want: 0.95747067981809675},
+		{d1: 1, d2: 1, x: 1e8, want: 6.3661977024551545e-5},
+		{d1: 3, d2: 7, x: 0, want: 1},
+	} {
+		f := F{D1: test.d1, D2: test.d2}
+		got := f.Survival(test.x)
+		if !scalar.EqualWithinRel(got, test.want, 1e-12) {
+			t.Errorf("unexpected Survival(%v) for D1=%v, D2=%v: got %v, want %v", test.x, test.d1, test.d2, got, test.want)
+		}
+		if cdf := f.CDF(test.x); !scalar.EqualWithinAbs(cdf+got, 1, 1e-12) {
+			t.Errorf("CDF(%v)+Survival(%v) = %v for D1=%v, D2=%v", test.x, test.x, cdf+got, test.d1, test.d2)
+		}
+	}
+}

@@ -118,7 +118,12 @@ func (f F) StdDev() float64 {
 
 // Survival returns the survival function (complementary CDF) at x.
 func (f F) Survival(x float64) float64 {
-	return 1 - f.CDF(x)
+	if x <= 0 {
+		return 1 - f.CDF(x)
+	}
+	// 1 - I_z(d1/2, d2/2) is I_{1-z}(d2/2, d1/2); computing it directly
+	// keeps the digits of a small upper tail.
+	return mathext.RegIncBeta(f.D2/2, f.D1/2, f.D2/(f.D1*x+f.D2))
 }
 
 // Variance returns the variance of the probability distribution.

@@ -171,6 +171,7 @@
 // data region of the receiver to overlap the used data area of the input
 // arguments. The exception to this rule is when the method receiver is equal to one
 // of the input arguments, as in the a.Pow(a, 6) call above, or its implicit transpose.
+// See [Dense.Copy] and [VecDense.CopyVec] for their rules on overlapping views.
 //
 // This prohibition is to help avoid subtle mistakes when the method needs to read
 // from and write to the same data region. There are ways to make mistakes using the

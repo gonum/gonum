@@ -244,18 +244,62 @@ func (v *VecDense) SetRawVector(a blas64.Vector) {
 
 // CopyVec makes a copy of elements of a into the receiver. It is similar to the
 // built-in copy; it copies as much as the overlap between the two vectors and
-// returns the number of elements it copied.
+// returns the number of elements it copied. If a implements [RawVectorer],
+// overlapping elements are copied safely when the increments agree.
+// CopyVec panics before copying if the copied elements overlap and the
+// increments differ.
 func (v *VecDense) CopyVec(a Vector) int {
 	n := min(v.Len(), a.Len())
-	if v == a {
+	if n == 0 || v == a {
 		return n
 	}
 	if r, ok := a.(RawVectorer); ok {
 		src := r.RawVector()
+		if src.Inc < 0 {
+			// A reversed vector's logical prefix is at the end of its
+			// used backing storage. Keep that prefix when shortening.
+			src.Data = src.Data[(src.N-n)*(-src.Inc):]
+		}
 		src.N = n
 		dst := v.mat
 		dst.N = n
-		blas64.Copy(src, dst)
+		if src.Inc == 1 && dst.Inc == 1 {
+			copy(dst.Data[:n], src.Data[:n])
+			return n
+		}
+		// Only the first n elements participate, not the entire backing slices.
+		step := src.Inc
+		if step < 0 {
+			step = -step
+		}
+		srcLast, dstLast := (n-1)*step, (n-1)*dst.Inc
+		off := offset(dst.Data, src.Data)
+		if off < -srcLast || off > dstLast {
+			blas64.Copy(src, dst)
+			return n
+		}
+		if src.Inc != dst.Inc {
+			// The address ranges intersect, but interleaved views may still
+			// use disjoint elements. Check before modifying the receiver.
+			for i := 0; i < n; i++ {
+				j := off + i*step
+				if j >= 0 && j <= dstLast && j%dst.Inc == 0 {
+					panic(mismatchedStrides)
+				}
+			}
+			blas64.Copy(src, dst)
+			return n
+		}
+		// BLAS does not guarantee an order for overlapping copies.
+		if off < 0 {
+			for i := n - 1; i >= 0; i-- {
+				dst.Data[i*dst.Inc] = src.Data[i*src.Inc]
+			}
+		} else if off > 0 {
+			for i := 0; i < n; i++ {
+				dst.Data[i*dst.Inc] = src.Data[i*src.Inc]
+			}
+		}
 		return n
 	}
 	for i := 0; i < n; i++ {

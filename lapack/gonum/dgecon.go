@@ -29,6 +29,10 @@ import (
 //
 // work must have length at least 4*n and iwork must have length at least n,
 // otherwise Dgecon will panic.
+//
+// If n > 0 and rcond > 0, work[n:2*n] contains the vector v used to
+// estimate norm(A⁻¹). Let B = L*U for lapack.MaxColumnSum and B = (L*U)ᵀ
+// for lapack.MaxRowSum. The inverse norm estimate is ‖v‖₁ / ‖B*v‖₁.
 func (impl Implementation) Dgecon(norm lapack.MatrixNorm, n int, a []float64, lda int, anorm float64, work []float64, iwork []int) float64 {
 	switch {
 	case norm != lapack.MaxColumnSum && norm != lapack.MaxRowSum:

@@ -92,7 +92,7 @@ func (impl Implementation) Dlatdf(job lapack.MaximizeNormXJob, n int, z []float6
 	if job == lapack.NormalizedNullVector {
 		// Compute approximate nullvector xm of Z.
 		_ = impl.Dgecon(lapack.MaxRowSum, n, z, ldz, 1, work[:], iwork[:])
-		// This relies on undocumented content in work[n:2*n] stored by Dgecon.
+		// Take the approximate null vector of (L*U)ᵀ from Dgecon.
 		bi.Dcopy(n, work[n:], 1, xm, 1)
 
 		// Compute rhs.

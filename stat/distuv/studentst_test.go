@@ -107,3 +107,30 @@ func TestStudentsVarianceSpecial(t *testing.T) {
 		t.Errorf("Expected +Inf variance for 1 < Nu <= 2, got %v", variance)
 	}
 }
+
+func TestStudentsTCDFNearCenter(t *testing.T) {
+	t.Parallel()
+	// Reference values from mpmath at 40 digits. Close to the center the
+	// CDF differs from 1/2 by less than the spacing of floats near 1/2
+	// unless P(0 < T < |x|) is computed directly.
+	for _, test := range []struct {
+		dist          StudentsT
+		x             float64
+		cdf, survival float64
+	}{
+		{StudentsT{Mu: 0, Sigma: 1, Nu: 4}, 1e-8, 0.50000000375, 0.49999999625},
+		{StudentsT{Mu: 0, Sigma: 1, Nu: 4}, -1e-8, 0.49999999625, 0.50000000375},
+		{StudentsT{Mu: 0, Sigma: 1, Nu: 4}, 1, 0.81304951684997056, 0.18695048315002944},
+		{StudentsT{Mu: 0, Sigma: 1, Nu: 4}, 1.999, 0.94187540553155013, 0.058124594468449871},
+		{StudentsT{Mu: 0, Sigma: 1, Nu: 4}, 2.001, 0.94200798808754929, 0.057992011912450708},
+		{StudentsT{Mu: 0, Sigma: 1, Nu: 4}, 2.5, 0.96661672759400593, 0.033383272405994073},
+		{StudentsT{Mu: 3, Sigma: 2, Nu: 4}, 3 + 2e-8, 0.50000000375, 0.49999999625},
+	} {
+		if got := test.dist.CDF(test.x); !scalar.EqualWithinRel(got, test.cdf, 1e-14) {
+			t.Errorf("unexpected CDF(%v) for %+v: got %v, want %v", test.x, test.dist, got, test.cdf)
+		}
+		if got := test.dist.Survival(test.x); !scalar.EqualWithinRel(got, test.survival, 1e-14) {
+			t.Errorf("unexpected Survival(%v) for %+v: got %v, want %v", test.x, test.dist, got, test.survival)
+		}
+	}
+}

@@ -35,7 +35,7 @@ func ExampleGlobalMoransI_linear() {
 
 	// Output:
 	//
-	// Moran's I=0.1111 z-score=0.6335
+	// Moran's I=0.1111 z-score=0.6786
 }
 
 func ExampleGlobalMoransI_banded() {
@@ -64,7 +64,7 @@ func ExampleGlobalMoransI_banded() {
 
 	// Output:
 	//
-	// Moran's I=0.1111 z-score=0.6335
+	// Moran's I=0.1111 z-score=0.6786
 }
 
 func ExampleGetisOrdGStar() {

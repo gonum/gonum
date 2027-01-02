@@ -112,23 +112,22 @@ func GlobalMoransI(data, weights []float64, locality mat.Matrix) (i, v, z float6
 	//  http://pro.arcgis.com/en/pro-app/tool-reference/spatial-statistics/h-global-morans-i-additional-math.htm
 	var s0, s1, s2 float64
 	var var2, var4 float64
+	// p holds the sum of row i and column i of locality for each i.
+	p := make([]float64, len(data))
 	for i, v := range data {
 		v -= mean
 		v *= v
 		var2 += v
 		var4 += v * v
 
-		var p2 float64
 		if isDoer {
 			doer.DoRowNonZero(i, func(i, j int, wij float64) {
 				wji := locality.At(j, i)
 
 				s0 += wij
-
-				v := wij + wji
-				s1 += v * v
-
-				p2 += v
+				s1 += wij * (wij + wji)
+				p[i] += wij
+				p[j] += wij
 			})
 		} else {
 			for j := range data {
@@ -136,21 +135,20 @@ func GlobalMoransI(data, weights []float64, locality mat.Matrix) (i, v, z float6
 				wji := locality.At(j, i)
 
 				s0 += wij
-
-				v := wij + wji
-				s1 += v * v
-
-				p2 += v
+				s1 += wij * (wij + wji)
+				p[i] += wij
+				p[j] += wij
 			}
 		}
-		s2 += p2 * p2
 	}
-	s1 *= 0.5
+	for _, v := range p {
+		s2 += v * v
+	}
 
 	n := float64(len(data))
 	a := n * ((n*n-3*n+3)*s1 - n*s2 + 3*s0*s0)
 	c := (n - 1) * (n - 2) * (n - 3) * s0 * s0
-	d := var4 / (var2 * var2)
+	d := n * var4 / (var2 * var2)
 	b := d * ((n*n-n)*s1 - 2*n*s2 + 6*s0*s0)
 
 	v = (a-b)/c - e*e

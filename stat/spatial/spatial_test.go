@@ -11,6 +11,8 @@ import (
 
 	"gonum.org/v1/gonum/floats/scalar"
 	"gonum.org/v1/gonum/mat"
+	"gonum.org/v1/gonum/stat"
+	"gonum.org/v1/gonum/stat/combin"
 )
 
 func simpleAdjacency(n, wide int, diag bool) mat.Matrix {
@@ -72,7 +74,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacency,
 
 		wantMoranI: 0.008189938751264034,
-		wantZ:      0.2903525107058353,
+		wantZ:      0.29061712422257147,
 		wantSegs:   0,
 	},
 	{
@@ -87,7 +89,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacency,
 
 		wantMoranI: 1.0008149537991464,
-		wantZ:      31.648547078779092,
+		wantZ:      31.689572159027914,
 		wantSegs:   4,
 	},
 	{
@@ -98,7 +100,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacency,
 
 		wantMoranI: 0.03230842429979648,
-		wantZ:      1.052284249349285,
+		wantZ:      1.053883809862514,
 		wantSegs:   0,
 	},
 	{
@@ -112,7 +114,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacency,
 
 		wantMoranI: -0.020274625925858967,
-		wantZ:      -0.6088762077902174,
+		wantZ:      -0.6093390373711884,
 		wantSegs:   0,
 	},
 	{
@@ -126,7 +128,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacency,
 
 		wantMoranI: -0.8587390485358907,
-		wantZ:      -27.096941353241128,
+		wantZ:      -27.117257848339225,
 		wantSegs:   0,
 	},
 	{
@@ -137,7 +139,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacency,
 
 		wantMoranI: -1,
-		wantZ:      -31.559531064275987,
+		wantZ:      -31.575338477995768,
 		wantSegs:   0,
 	},
 
@@ -150,7 +152,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacencyBand,
 
 		wantMoranI: 0.008189938751264034,
-		wantZ:      0.2903525107058353,
+		wantZ:      0.29061712422257147,
 		wantSegs:   0,
 	},
 	{
@@ -165,7 +167,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacencyBand,
 
 		wantMoranI: 1.0008149537991464,
-		wantZ:      31.648547078779092,
+		wantZ:      31.689572159027914,
 		wantSegs:   4,
 	},
 	{
@@ -176,7 +178,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacencyBand,
 
 		wantMoranI: 0.03230842429979648,
-		wantZ:      1.052284249349285,
+		wantZ:      1.053883809862514,
 		wantSegs:   0,
 	},
 	{
@@ -190,7 +192,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacencyBand,
 
 		wantMoranI: -0.020274625925858967,
-		wantZ:      -0.6088762077902174,
+		wantZ:      -0.6093390373711884,
 		wantSegs:   0,
 	},
 	{
@@ -204,7 +206,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacencyBand,
 
 		wantMoranI: -0.8587390485358907,
-		wantZ:      -27.096941353241128,
+		wantZ:      -27.117257848339225,
 		wantSegs:   0,
 	},
 	{
@@ -215,7 +217,7 @@ var spatialTests = []struct {
 		locality: simpleAdjacencyBand,
 
 		wantMoranI: -1,
-		wantZ:      -31.559531064275987,
+		wantZ:      -31.575338477995768,
 		wantSegs:   0,
 	},
 }
@@ -288,6 +290,48 @@ func TestGlobalMoransI(t *testing.T) {
 		}
 		if !scalar.EqualWithinAbsOrRel(gotZ, test.wantZ, tol, tol) {
 			t.Errorf("unexpected Moran's I z-score for test %d: got:%v want:%v", ti, gotZ, test.wantZ)
+		}
+	}
+}
+
+// TestGlobalMoransIVariance checks Var(I) against its definition, the variance
+// of I over all permutations of the data.
+func TestGlobalMoransIVariance(t *testing.T) {
+	const tol = 1e-12
+	data := []float64{1, 2, 4, 3, 9, 7, 15}
+	n := len(data)
+
+	symmetric := simpleAdjacencyBand(n, 1, false)
+	asymmetric := mat.NewBandDense(n, n, 0, 1, nil)
+	for i := 0; i < n-1; i++ {
+		asymmetric.SetBand(i, i+1, float64(i+1))
+	}
+	for _, test := range []struct {
+		name     string
+		locality mat.Matrix
+	}{
+		{name: "symmetric dense", locality: mat.DenseCopyOf(symmetric)},
+		{name: "symmetric band", locality: symmetric},
+		{name: "asymmetric dense", locality: mat.DenseCopyOf(asymmetric)},
+		{name: "asymmetric band", locality: asymmetric},
+	} {
+		var all []float64
+		perm := make([]int, n)
+		permuted := make([]float64, n)
+		gen := combin.NewPermutationGenerator(n, n)
+		for gen.Next() {
+			gen.Permutation(perm)
+			for i, j := range perm {
+				permuted[i] = data[j]
+			}
+			i, _, _ := GlobalMoransI(permuted, nil, test.locality)
+			all = append(all, i)
+		}
+		want := stat.PopVariance(all, nil)
+
+		_, got, _ := GlobalMoransI(data, nil, test.locality)
+		if !scalar.EqualWithinAbsOrRel(got, want, tol, tol) {
+			t.Errorf("unexpected Var(I) for %s locality: got:%v want:%v", test.name, got, want)
 		}
 	}
 }

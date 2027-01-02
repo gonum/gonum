@@ -208,6 +208,9 @@ func CombinationIndex(comb []int, n, k int) int {
 	}
 	contains := make(map[int]struct{}, k)
 	for _, v := range comb {
+		if v < 0 || v >= n {
+			panic("combin: comb contains value outside [0,n)")
+		}
 		contains[v] = struct{}{}
 	}
 	if len(contains) != k {
@@ -385,6 +388,9 @@ func IdxFor(sub, dims []int) int {
 // is allocated. SubFor panics if idx < 0 or if idx is greater than or equal to
 // the product of the dimensions.
 func SubFor(sub []int, idx int, dims []int) []int {
+	if len(dims) == 0 {
+		panic(badInput)
+	}
 	if sub == nil {
 		sub = make([]int, len(dims))
 	}
@@ -401,7 +407,7 @@ func SubFor(sub []int, idx int, dims []int) []int {
 	for i := 0; i < len(dims)-1; i++ {
 		v := idx / stride
 		d := dims[i]
-		if d < 0 {
+		if d <= 0 {
 			panic(errNonpositiveDimension)
 		}
 		if v >= dims[i] {
@@ -411,7 +417,7 @@ func SubFor(sub []int, idx int, dims []int) []int {
 		idx -= v * stride
 		stride /= dims[i+1]
 	}
-	if idx > dims[len(sub)-1] {
+	if idx >= dims[len(sub)-1] {
 		panic("combin: index too large")
 	}
 	sub[len(sub)-1] = idx

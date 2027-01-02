@@ -24,7 +24,23 @@ type Logistic struct {
 
 // CDF computes the value of the cumulative density function at x.
 func (l Logistic) CDF(x float64) float64 {
-	return 1 / (1 + math.Exp(-(x-l.Mu)/l.S))
+	return logisticCDF((x - l.Mu) / l.S)
+}
+
+// logisticCDF evaluates the standard logistic CDF using a non-positive
+// exponent so that a representable tail probability is not lost to overflow.
+func logisticCDF(z float64) float64 {
+	// In the subnormal range Exp can round to zero prematurely.
+	// Halve the exponent so only the final product can underflow.
+	if z < -1022*math.Ln2 {
+		e := math.Exp(z / 2)
+		return e * e // 1 + exp(z) rounds to 1 here.
+	}
+	if z < 0 {
+		e := math.Exp(z)
+		return e / (1 + e)
+	}
+	return 1 / (1 + math.Exp(-z))
 }
 
 // ExKurtosis returns the excess kurtosis of the distribution.
@@ -89,7 +105,8 @@ func (l Logistic) StdDev() float64 {
 
 // Survival returns the survival function (complementary CDF) at x.
 func (l Logistic) Survival(x float64) float64 {
-	return 1 - l.CDF(x)
+	// Use symmetry to avoid subtracting a CDF close to one.
+	return logisticCDF((l.Mu - x) / l.S)
 }
 
 // Variance returns the variance of the probability distribution.

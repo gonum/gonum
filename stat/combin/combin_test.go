@@ -196,6 +196,8 @@ func TestCombinationIndex(t *testing.T) {
 		{4, 4},
 		{10, 1},
 		{8, 2},
+		{0, 0},
+		{1, 1},
 	} {
 		n := s.n
 		k := s.k
@@ -211,6 +213,23 @@ func TestCombinationIndex(t *testing.T) {
 		if len(combs) != Binomial(n, k) {
 			t.Errorf("Case %d: not all generated combinations were unique", cas)
 		}
+	}
+}
+
+func TestCombinationIndexOutOfRange(t *testing.T) {
+	for _, comb := range [][]int{
+		{-1, 1},
+		{1, 5},
+		{1, 7},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("CombinationIndex(%v, 5, 2) did not panic", comb)
+				}
+			}()
+			CombinationIndex(comb, 5, 2)
+		}()
 	}
 }
 
@@ -239,6 +258,8 @@ func TestCombinationOrder(t *testing.T) {
 
 func TestIdxSubFor(t *testing.T) {
 	for cas, dims := range [][]int{
+		{1},
+		{5},
 		{2, 2},
 		{3, 1, 6},
 		{2, 4, 6, 7},
@@ -264,6 +285,23 @@ func TestIdxSubFor(t *testing.T) {
 			idxOut := IdxFor(sub, dims)
 			if idxOut != idx {
 				t.Errorf("cas %v: returned index mismatch. Got %v, want %v", cas, idxOut, idx)
+			}
+		}
+	}
+}
+
+func TestSubForOutOfRange(t *testing.T) {
+	for _, dims := range [][]int{{5}, {1}, {2, 3}} {
+		for _, idx := range []int{-1, Card(dims), Card(dims) + 1} {
+			for _, sub := range [][]int{nil, make([]int, len(dims))} {
+				func() {
+					defer func() {
+						if recover() == nil {
+							t.Errorf("SubFor(%v, %d, %v) did not panic", sub, idx, dims)
+						}
+					}()
+					SubFor(sub, idx, dims)
+				}()
 			}
 		}
 	}

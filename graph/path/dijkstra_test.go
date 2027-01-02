@@ -93,6 +93,57 @@ func TestDijkstraFrom(t *testing.T) {
 	}
 }
 
+func TestDijkstraFromTo(t *testing.T) {
+	t.Parallel()
+	const (
+		isolated = simple.Node(0)
+		source   = simple.Node(1)
+		sink     = simple.Node(2)
+		absent   = simple.Node(3)
+	)
+	dg := simple.NewDirectedGraph()
+	dg.AddNode(isolated)
+	dg.SetEdge(simple.Edge{F: source, T: sink})
+	ug := simple.NewUndirectedGraph()
+	ug.AddNode(isolated)
+	tg := struct{ traverse.Graph }{dg}
+	type wrappedNode struct{ graph.Node }
+
+	for _, test := range []struct {
+		name     string
+		g        traverse.Graph
+		from, to graph.Node
+	}{
+		{"isolated directed", dg, isolated, isolated},
+		{"isolated undirected", ug, isolated, isolated},
+		{"sink", dg, sink, sink},
+		{"sink to source", dg, sink, source},
+		{"wrapped sink", dg, wrappedNode{sink}, sink},
+		{"wrapped source", dg, wrappedNode{source}, source},
+		{"source to sink", dg, source, sink},
+		{"absent", dg, absent, absent},
+		{"absent with empty iterator", wrappedFromGraph{dg}, absent, absent},
+		{"absent to sink", wrappedFromGraph{dg}, absent, sink},
+		{"traverse sink", tg, sink, sink},
+		{"traverse source", tg, source, source},
+		{"traverse source to sink", tg, source, sink},
+	} {
+		got, weight := DijkstraFromTo(test.from, test.to, test.g)
+		want, wantWeight := DijkstraFrom(test.from, test.g).To(test.to.ID())
+		if !reflect.DeepEqual(got, want) || weight != wantWeight {
+			t.Errorf("%q: unexpected shortest path:\ngot: path=%#v weight=%v\nwant: path=%#v weight=%v",
+				test.name, got, weight, want, wantWeight)
+		}
+	}
+}
+
+// wrappedFromGraph returns an empty iterator distinct from graph.Empty.
+type wrappedFromGraph struct{ graph.Graph }
+
+func (g wrappedFromGraph) From(id int64) graph.Nodes {
+	return struct{ graph.Nodes }{g.Graph.From(id)}
+}
+
 func TestDijkstraAllFrom(t *testing.T) {
 	t.Parallel()
 	for _, test := range testgraphs.ShortestPathTests {

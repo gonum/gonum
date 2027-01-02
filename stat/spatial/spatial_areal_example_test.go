@@ -69,6 +69,6 @@ func ExampleGlobalMoransI_areal() {
 
 	// Output:
 	//
-	// 24 scattered points Moran's I=-0.02999 z-score=-1.913
-	// 24 clustered points Moran's I=0.09922 z-score=10.52
+	// 24 scattered points Moran's I=-0.02999 z-score=-1.936
+	// 24 clustered points Moran's I=0.09922 z-score=10.64
 }

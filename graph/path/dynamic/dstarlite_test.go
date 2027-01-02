@@ -9,11 +9,13 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"gonum.org/v1/gonum/floats/scalar"
 	"gonum.org/v1/gonum/graph"
 	"gonum.org/v1/gonum/graph/path"
 	"gonum.org/v1/gonum/graph/path/internal/testgraphs"
@@ -681,6 +683,174 @@ func TestStartEqualsTarget(t *testing.T) {
 	case <-hang:
 		t.Error("timed out")
 	}
+}
+
+// TestDStarLiteRandom compares path weights with those found by Dijkstra's
+// algorithm after random movements and changes to the world.
+func TestDStarLiteRandom(t *testing.T) {
+	t.Parallel()
+
+	const (
+		rows = 9
+		cols = 11
+		n    = rows * cols
+		tol  = 1e-12
+	)
+	for _, test := range []struct {
+		name string
+		// scale is the unit of edge weights. Weights and path
+		// costs are not exact when it is not an integer.
+		scale float64
+	}{
+		{name: "integer", scale: 1},
+		{name: "inexact", scale: 0.1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			heuristic := func(a, b graph.Node) float64 {
+				dr := math.Abs(float64(a.ID()/cols - b.ID()/cols))
+				dc := math.Abs(float64(a.ID()%cols - b.ID()%cols))
+				return test.scale * (dr + dc)
+			}
+			for seed := range uint64(500) {
+				rnd := rand.New(rand.NewPCG(seed, 1))
+				g := simple.NewWeightedDirectedGraph(0, math.Inf(1))
+				change := func(e graph.Edge) {
+					w := math.Inf(1)
+					if rnd.Float64() < 0.7 {
+						w = test.scale * float64(1+rnd.IntN(3))
+					}
+					g.SetWeightedEdge(simple.WeightedEdge{F: e.From(), T: e.To(), W: w})
+				}
+				var edges []graph.Edge
+				for id := range n {
+					r, c := id/cols, id%cols
+					for _, d := range [][2]int{{0, 1}, {1, 0}, {0, -1}, {-1, 0}} {
+						nr, nc := r+d[0], c+d[1]
+						if 0 <= nr && nr < rows && 0 <= nc && nc < cols {
+							e := simple.Edge{F: simple.Node(id), T: simple.Node(nr*cols + nc)}
+							edges = append(edges, e)
+							change(e)
+						}
+					}
+				}
+
+				goal := simple.Node(rnd.IntN(n))
+				start := simple.Node(rnd.IntN(n))
+				if seed%10 == 0 {
+					// Ensure that starting at the goal is tested.
+					start = goal
+				}
+				d := NewDStarLite(start, goal, g, heuristic, simple.NewWeightedDirectedGraph(0, math.Inf(1)))
+				for i := range 40 {
+					var op string
+					switch p := rnd.Float64(); {
+					case p < 0.5:
+						// Step does not re-plan, but the
+						// remaining path is still the best.
+						op = "step"
+						d.Step()
+					case p < 0.6:
+						op = "move"
+						d.MoveTo(simple.Node(rnd.IntN(n)))
+					default:
+						op = "update"
+						var changes []graph.Edge
+						for range 5 {
+							e := edges[rnd.IntN(len(edges))]
+							change(e)
+							changes = append(changes, e)
+						}
+						d.UpdateWorld(changes)
+					}
+
+					_, got := d.Path()
+					want := path.DijkstraFrom(d.Here(), g).WeightTo(goal.ID())
+					if got != want && !scalar.EqualWithinAbsOrRel(got, want, tol, tol) {
+						t.Errorf("unexpected path weight for seed %d after step %d (%s): got:%v want:%v", seed, i, op, got, want)
+						break
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestDStarLiteAbsentWeight checks that edges can be added and removed when the
+// graph and world model do not use an infinite weight for absent edges.
+func TestDStarLiteAbsentWeight(t *testing.T) {
+	t.Parallel()
+
+	g := simple.NewWeightedDirectedGraph(0, 0)
+	g.SetWeightedEdge(simple.WeightedEdge{F: simple.Node(1), T: simple.Node(2), W: 1})
+	g.AddNode(simple.Node(0))
+	d := NewDStarLite(simple.Node(0), simple.Node(2), g, nil, simple.NewWeightedDirectedGraph(0, 0))
+
+	e := simple.WeightedEdge{F: simple.Node(0), T: simple.Node(1), W: 1}
+	g.SetWeightedEdge(e)
+	d.UpdateWorld([]graph.Edge{e})
+	want := []graph.Node{simple.Node(0), simple.Node(1), simple.Node(2)}
+	if p, w := d.Path(); !samePath(p, want) || w != 2 {
+		t.Errorf("unexpected path after adding edge: got:%v (weight %v) want:%v (weight 2)", p, w, want)
+	}
+
+	g.RemoveEdge(0, 1)
+	d.UpdateWorld([]graph.Edge{e})
+	if p, w := d.Path(); p != nil || !math.IsInf(w, 1) {
+		t.Errorf("unexpected path after removing edge: got:%v (weight %v)", p, w)
+	}
+}
+
+// TestDStarLiteLeaveGoal checks that paths are updated correctly
+// after moving away from a start that is also the goal.
+func TestDStarLiteLeaveGoal(t *testing.T) {
+	t.Parallel()
+
+	g := simple.NewWeightedDirectedGraph(0, math.Inf(1))
+	e := simple.WeightedEdge{F: simple.Node(1), T: simple.Node(0), W: 3}
+	g.SetWeightedEdge(e)
+	d := NewDStarLite(simple.Node(0), simple.Node(0), g, nil, simple.NewWeightedDirectedGraph(0, math.Inf(1)))
+	d.MoveTo(simple.Node(1))
+
+	for _, w := range []float64{5, math.Inf(1), 2} {
+		e.W = w
+		g.SetWeightedEdge(e)
+		d.UpdateWorld([]graph.Edge{e})
+		if d.s.rhs != w {
+			t.Errorf("unexpected cost from start for edge weight %v: got:%v", w, d.s.rhs)
+		}
+		if p, got := d.Path(); got != w {
+			t.Errorf("unexpected path weight for edge weight %v: got:%v (path %v)", w, got, p)
+		}
+	}
+}
+
+// TestDStarLiteHeuristicNodes checks that heuristics
+// are called with the nodes provided by the user.
+func TestDStarLiteHeuristicNodes(t *testing.T) {
+	t.Parallel()
+
+	g := simple.NewUndirectedGraph()
+	for i := range 3 {
+		g.SetEdge(simple.Edge{F: simple.Node(i), T: simple.Node(i + 1)})
+	}
+	var op string
+	heuristic := func(a, b graph.Node) float64 {
+		for _, n := range []graph.Node{a, b} {
+			if _, ok := n.(simple.Node); !ok {
+				t.Errorf("unexpected node type during %s: %T", op, n)
+			}
+		}
+		return math.Abs(float64(a.ID() - b.ID()))
+	}
+
+	op = "construction"
+	d := NewDStarLite(simple.Node(0), simple.Node(3), g, heuristic, simple.NewWeightedDirectedGraph(0, math.Inf(1)))
+	op = "move"
+	d.MoveTo(simple.Node(1))
+	op = "update"
+	d.UpdateWorld([]graph.Edge{simple.Edge{F: simple.Node(1), T: simple.Node(2)}})
 }
 
 type memory bool

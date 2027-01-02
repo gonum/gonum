@@ -56,16 +56,19 @@ func NewDStarLite(s, t graph.Node, g graph.Graph, h path.Heuristic, m WorldModel
 
 	d := &DStarLite{
 		s: newDStarLiteNode(s),
-		t: newDStarLiteNode(t), // badKey is overwritten below.
 
 		model: m,
 
 		heuristic: h,
 	}
-	d.t.rhs = 0
-	if d.s.ID() == d.t.ID() {
-		d.s.rhs = 0
+	// The target's badKey is overwritten when it is queued below.
+	if s.ID() == t.ID() {
+		// There must only be one node for each ID.
+		d.t = d.s
+	} else {
+		d.t = newDStarLiteNode(t)
 	}
+	d.t.rhs = 0
 
 	/*
 		procedure Main()
@@ -193,7 +196,13 @@ func (d *DStarLite) findShortestPath() {
 	*/
 	for d.queue.Len() != 0 { // We use d.queue.Len since d.queue does not return an infinite key when empty.
 		u := d.queue.top()
-		if !u.key.less(d.keyFor(d.s)) && d.s.rhs <= d.s.g {
+		start := d.keyFor(d.s)
+		// Keys that would be equal in exact arithmetic may differ due to
+		// rounding. If the search stopped at one of these, nodes on the path
+		// to the goal could be left inconsistent, giving an incorrect path
+		// or a cycle. So include keys that are nearly equal.
+		start[0] += keyTolerance * math.Abs(start[0])
+		if !u.key.less(start) && d.s.rhs <= d.s.g {
 			break
 		}
 		uid := u.ID()
@@ -234,6 +243,10 @@ func (d *DStarLite) findShortestPath() {
 		}
 	}
 }
+
+// keyTolerance is the relative tolerance used when comparing keys
+// to determine whether a search is complete.
+const keyTolerance = 1e-10
 
 // Step performs one movement step along the best path towards the goal.
 // It returns false if no further progression toward the goal can be
@@ -281,14 +294,17 @@ func (d *DStarLite) Step() bool {
 
 // MoveTo moves to n in the world graph.
 func (d *DStarLite) MoveTo(n graph.Node) {
-	d.last = d.s
+	// d.last may not be the previous location since
+	// Step does not update the key modifier.
 	d.s = d.model.Node(n.ID()).(*dStarLiteNode)
-	d.keyModifier += d.heuristic(d.last, d.s)
+	d.keyModifier += d.heuristic(d.last.Node, d.s.Node)
+	d.last = d.s
 	d.findShortestPath()
 }
 
-// UpdateWorld updates or adds edges in the world graph. UpdateWorld will
-// panic if changes include a negative edge weight.
+// UpdateWorld updates, adds or removes edges in the world graph using the weights
+// in the graph passed to NewDStarLite. UpdateWorld will panic if changes include a
+// negative edge weight.
 func (d *DStarLite) UpdateWorld(changes []graph.Edge) {
 	/*
 	   procedure Main()
@@ -309,18 +325,25 @@ func (d *DStarLite) UpdateWorld(changes []graph.Edge) {
 	if len(changes) == 0 {
 		return
 	}
-	d.keyModifier += d.heuristic(d.last, d.s)
+	d.keyModifier += d.heuristic(d.last.Node, d.s.Node)
 	d.last = d.s
 	for _, e := range changes {
 		from := e.From()
 		fid := from.ID()
 		to := e.To()
 		tid := to.ID()
-		c, _ := d.weight(fid, tid)
+		// Do not depend on the weight returned for absent edges.
+		c, ok := d.weight(fid, tid)
+		if !ok {
+			c = math.Inf(1)
+		}
 		if c < 0 {
 			panic("D* Lite: negative edge weight")
 		}
-		cOld, _ := d.model.Weight(fid, tid)
+		cOld, ok := d.model.Weight(fid, tid)
+		if !ok {
+			cOld = math.Inf(1)
+		}
 		u := d.worldNodeFor(from)
 		v := d.worldNodeFor(to)
 		d.model.SetWeightedEdge(simple.WeightedEdge{F: u, T: v, W: c})

@@ -180,7 +180,14 @@ func (b Binomial) StdDev() float64 {
 
 // Survival returns the survival function (complementary CDF) at x.
 func (b Binomial) Survival(x float64) float64 {
-	return 1 - b.CDF(x)
+	if x < 0 {
+		return 1
+	}
+	if x >= b.N {
+		return 0
+	}
+	x = math.Floor(x)
+	return mathext.RegIncBeta(x+1, b.N-x, b.P)
 }
 
 // Variance returns the variance of the probability distribution.

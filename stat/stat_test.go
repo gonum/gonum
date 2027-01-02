@@ -1108,11 +1108,16 @@ func TestBhattacharyya(t *testing.T) {
 			q:   []float64{0.6, 0.3, 0.0, 0.1},
 			res: 0.3552520032137785,
 		},
+		{
+			p:   []float64{0.5578619478485624, 0.329551637857437, 0.11258641429400079},
+			q:   []float64{0.5578619478485624, 0.329551637857437, 0.11258641429400079},
+			res: 0,
+		},
 	} {
 		resultpq := Bhattacharyya(test.p, test.q)
 		resultqp := Bhattacharyya(test.q, test.p)
 
-		if math.Abs(resultpq-test.res) > 1e-10 {
+		if math.IsNaN(resultpq) || math.Abs(resultpq-test.res) > 1e-10 {
 			t.Errorf("Bhattacharyya distance mismatch in case %d. Expected %v, Found %v", i, test.res, resultpq)
 		}
 		if math.Abs(resultpq-resultqp) > 1e-10 {
@@ -1146,11 +1151,16 @@ func TestHellinger(t *testing.T) {
 			q:   []float64{0.6, 0.3, 0.0, 0.1},
 			res: 0.5468118803484205,
 		},
+		{
+			p:   []float64{0.5578619478485624, 0.329551637857437, 0.11258641429400079},
+			q:   []float64{0.5578619478485624, 0.329551637857437, 0.11258641429400079},
+			res: 0,
+		},
 	} {
 		resultpq := Hellinger(test.p, test.q)
 		resultqp := Hellinger(test.q, test.p)
 
-		if math.Abs(resultpq-test.res) > 1e-10 {
+		if math.IsNaN(resultpq) || math.Abs(resultpq-test.res) > 1e-10 {
 			t.Errorf("Hellinger distance mismatch in case %d. Expected %v, Found %v", i, test.res, resultpq)
 		}
 		if math.Abs(resultpq-resultqp) > 1e-10 {

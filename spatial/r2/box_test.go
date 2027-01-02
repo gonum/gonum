@@ -5,6 +5,7 @@
 package r2
 
 import (
+	"math"
 	"math/rand/v2"
 	"testing"
 )
@@ -28,6 +29,56 @@ func TestBoxContains(t *testing.T) {
 		for _, unc := range uncontained {
 			if b.Contains(unc) {
 				t.Error("box should not contain vec")
+			}
+		}
+	}
+}
+
+func TestBoxContainsBoundary(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		box  Box
+		in   []Vec
+		out  []Vec
+	}{
+		{
+			name: "square",
+			box:  NewBox(0, 0, 1, 1),
+			in:   []Vec{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0.5, 0}, {1, 0.5}, {0.5, 1}, {0, 0.5}},
+			out:  []Vec{{-0.5, 0}, {1.5, 1}, {0, -0.5}, {1, 1.5}},
+		},
+		{
+			name: "flat",
+			box:  NewBox(0, 0, 1, 0),
+			in:   []Vec{{0, 0}, {0.5, 0}, {1, 0}},
+			out:  []Vec{{-0.5, 0}, {1.5, 0}, {0.5, 0.5}, {0.5, -0.5}},
+		},
+		{
+			name: "point",
+			box:  NewBox(1, 1, 1, 1),
+			in:   []Vec{{1, 1}},
+			out:  []Vec{{0.5, 1}, {1, 1.5}},
+		},
+		{
+			name: "zero_value",
+			box:  Box{},
+			in:   []Vec{{0, 0}},
+			out:  []Vec{{0.5, 0}, {0, 0.5}},
+		},
+		{
+			name: "inverted",
+			box:  Box{Min: Vec{1, 0}, Max: Vec{0, 1}},
+			out:  []Vec{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0.5, 0.5}},
+		},
+	} {
+		for _, v := range test.in {
+			if !test.box.Contains(v) {
+				t.Errorf("%s box should contain %v", test.name, v)
+			}
+		}
+		for _, v := range test.out {
+			if test.box.Contains(v) {
+				t.Errorf("%s box should not contain %v", test.name, v)
 			}
 		}
 	}
@@ -59,6 +110,29 @@ func TestBoxUnion(t *testing.T) {
 			if !b1.Contains(unc) && !b2.Contains(unc) && u.Contains(unc) {
 				t.Error("union should not contain Vec")
 			}
+		}
+	}
+}
+
+func TestBoxUnionZeroSpan(t *testing.T) {
+	empty := Box{Min: Vec{math.Inf(1), math.Inf(1)}, Max: Vec{math.Inf(-1), math.Inf(-1)}}
+	inverted := Box{Min: Vec{5, 5}, Max: Vec{4, 6}}
+	for _, test := range []struct {
+		name       string
+		a, b, want Box
+	}{
+		{name: "points", a: NewBox(1, 1, 1, 1), b: NewBox(2, 2, 2, 2), want: NewBox(1, 1, 2, 2)},
+		{name: "flat", a: NewBox(0, 0, 1, 0), b: NewBox(0, 1, 1, 1), want: NewBox(0, 0, 1, 1)},
+		{name: "flat_and_square", a: NewBox(0, 3, 1, 3), b: NewBox(0, 0, 1, 1), want: NewBox(0, 0, 1, 3)},
+		{name: "zero_value", a: Box{}, b: NewBox(1, 1, 2, 2), want: NewBox(0, 0, 2, 2)},
+		{name: "empty_and_point", a: empty, b: NewBox(1, 1, 1, 1), want: NewBox(1, 1, 1, 1)},
+		{name: "inverted_and_square", a: inverted, b: NewBox(0, 0, 1, 1), want: NewBox(0, 0, 1, 1)},
+	} {
+		if got := test.a.Union(test.b); got != test.want {
+			t.Errorf("unexpected union for %s: got:%v want:%v", test.name, got, test.want)
+		}
+		if got := test.b.Union(test.a); got != test.want {
+			t.Errorf("unexpected reversed union for %s: got:%v want:%v", test.name, got, test.want)
 		}
 	}
 }
@@ -128,11 +202,11 @@ func TestBoxEmpty(t *testing.T) {
 		b := randomBox(rnd)
 		min := b.Min
 		max := b.Max
-		if !(Box{Min: min, Max: min}).Empty() {
-			t.Error("Box{min,min} should be empty")
+		if (Box{Min: min, Max: min}).Empty() {
+			t.Error("Box{min,min} should not be empty")
 		}
-		if !(Box{Min: max, Max: max}).Empty() {
-			t.Error("Box{max,max} should be empty")
+		if (Box{Min: max, Max: max}).Empty() {
+			t.Error("Box{max,max} should not be empty")
 		}
 		bmm := Box{Min: min, Max: Sub(min, v)}
 		if !bmm.Empty() {

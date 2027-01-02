@@ -6,8 +6,11 @@ package r2
 
 import "math"
 
-// Box is a 2D bounding box. Well formed Boxes have
-// Min components smaller than Max components.
+// Box is a 2D bounding box. A Box includes its boundary, so a Box that has
+// equal Min and Max components in some or all dimensions is well formed, and
+// contains the points that lie on it. In particular, the zero value contains
+// only the origin. Well formed Boxes have no Min component greater than the
+// corresponding Max component.
 type Box struct {
 	Min, Max Vec
 }
@@ -31,10 +34,10 @@ func (a Box) Center() Vec {
 	return Scale(0.5, Add(a.Min, a.Max))
 }
 
-// Empty returns true if a Box's volume is zero
-// or if a Min component is greater than its Max component.
+// Empty returns true if a Box contains no points, which is the case if
+// a Min component is greater than its Max component.
 func (a Box) Empty() bool {
-	return a.Min.X >= a.Max.X || a.Min.Y >= a.Max.Y
+	return a.Min.X > a.Max.X || a.Min.Y > a.Max.Y
 }
 
 // Vertices returns a slice of the 4 vertices
@@ -56,6 +59,10 @@ func (a Box) Vertices() []Vec {
 }
 
 // Union returns a box enclosing both the receiver and argument Boxes.
+// Empty Boxes are ignored. Note that the zero value Box is not empty, so
+// a union that is accumulated from it will include the origin. A Box with
+// all Min components set to +Inf and all Max components set to -Inf is empty
+// and can be used as the initial value instead.
 func (a Box) Union(b Box) Box {
 	if a.Empty() {
 		return b
@@ -92,11 +99,9 @@ func centeredBox(center, size Vec) Box {
 	return Box{Min: Sub(center, half), Max: Add(center, half)}
 }
 
-// Contains returns true if v is contained within the bounds of the Box.
+// Contains returns true if v is contained within the bounds of the Box,
+// including its boundary.
 func (a Box) Contains(v Vec) bool {
-	if a.Empty() {
-		return v == a.Min && v == a.Max
-	}
 	return a.Min.X <= v.X && v.X <= a.Max.X &&
 		a.Min.Y <= v.Y && v.Y <= a.Max.Y
 }

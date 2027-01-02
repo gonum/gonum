@@ -85,6 +85,49 @@ func TestNew(t *testing.T) {
 	}
 }
 
+func TestNewDuplicates(t *testing.T) {
+	const copies = 4
+	for _, n := range []int{2, 3, 4, 20, 100} {
+		for _, effort := range []int{0, 2, 5} {
+			for seed := range uint64(10) {
+				data := make([]Comparable, n)
+				for i := range data {
+					data[i] = labeled{Point: Point{float64(i / copies)}, id: i}
+				}
+				tree, err := New(data, effort, rand.NewPCG(seed, seed))
+				if err != nil {
+					t.Errorf("unexpected error for n=%d effort=%d seed=%d: %v", n, effort, seed, err)
+					continue
+				}
+				if !tree.Root.isVPTree() {
+					t.Errorf("tree for n=%d effort=%d seed=%d is not vp-tree", n, effort, seed)
+				}
+				count := make([]int, n)
+				tree.Do(func(c Comparable, _ int) bool {
+					count[c.(labeled).id]++
+					return false
+				})
+				for id, got := range count {
+					if got != 1 {
+						t.Errorf("unexpected count of point %d in tree for n=%d effort=%d seed=%d: got:%d want:1",
+							id, n, effort, seed, got)
+					}
+				}
+			}
+		}
+	}
+}
+
+// labeled is a point that can be distinguished from others at the same position.
+type labeled struct {
+	Point
+	id int
+}
+
+func (p labeled) Distance(c Comparable) float64 {
+	return p.Point.Distance(c.(labeled).Point)
+}
+
 type compFn func(v, radius float64) bool
 
 func closer(v, radius float64) bool  { return v <= radius }
@@ -114,6 +157,38 @@ func (n *Node) isPartitioned(vp Comparable, fn compFn, radius float64) bool {
 		return false
 	}
 	return n.Closer.isPartitioned(vp, fn, radius) && n.Further.isPartitioned(vp, fn, radius)
+}
+
+func TestNewNotFinite(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		value float64
+		want  error
+	}{
+		{name: "NaN", value: math.NaN(), want: distanceIsNaN},
+		{name: "infinite", value: math.Inf(1), want: pointAtInfinity},
+	} {
+		for _, n := range []int{2, 3, 20} {
+			for _, effort := range []int{0, 2, 5, 20} {
+				t.Run(fmt.Sprintf("%s/n=%d/effort=%d", test.name, n, effort), func(t *testing.T) {
+					for seed := range uint64(10) {
+						data := make([]Comparable, n)
+						for i := range data {
+							data[i] = Point{float64(i), 0}
+						}
+						data[n/2] = Point{test.value, 0}
+						tree, err := New(data, effort, rand.NewPCG(seed, seed))
+						if err != test.want {
+							t.Errorf("unexpected error for seed=%d: got:%v want:%v", seed, err, test.want)
+						}
+						if tree != nil {
+							t.Errorf("unexpected non-nil tree for seed=%d", seed)
+						}
+					}
+				})
+			}
+		}
+	}
 }
 
 func nearest(q Comparable, p []Comparable) (Comparable, float64) {
@@ -324,6 +399,37 @@ func TestNearestSetDist(t *testing.T) {
 				if dist <= d {
 					t.Errorf("Test %d: query %v missed %v expect %.3f > %.3f", i, q, p, dist, d)
 				}
+			}
+		}
+	}
+}
+
+func TestNearestInfinite(t *testing.T) {
+	// The distances between the outer points and the query overflow, but
+	// all other distances are finite.
+	const far = 1e154
+	q := Point{-far}
+	data := []Comparable{Point{0}, Point{0.1 * far}, Point{0.8 * far}, Point{0.9 * far}, Point{far}}
+	for seed := range uint64(20) {
+		tree, err := New(slices.Clone(data), 0, rand.NewPCG(seed, seed))
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		got, dist := tree.Nearest(q)
+		if !reflect.DeepEqual(got, data[0]) || dist != far {
+			t.Errorf("unexpected nearest for seed=%d: got:%v,%v want:%v,%v", seed, got, dist, data[0], far)
+		}
+
+		for n := 1; n <= len(data); n++ {
+			keep := NewNKeeper(n)
+			tree.NearestSet(keep, q)
+			if keep.Len() != n {
+				t.Errorf("unexpected number of points for seed=%d n=%d: got:%d want:%d", seed, n, keep.Len(), n)
+				continue
+			}
+			if !reflect.DeepEqual(keep.Heap[0].Comparable, data[0]) {
+				t.Errorf("unexpected nearest in set for seed=%d n=%d: got:%v want:%v", seed, n, keep.Heap[0].Comparable, data[0])
 			}
 		}
 	}

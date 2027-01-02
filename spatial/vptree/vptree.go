@@ -63,8 +63,8 @@ type Tree struct {
 // vantage point. If effort is one or less, random vantage points are chosen.
 // The order of elements in p will be altered after New returns. The src parameter
 // provides the source of randomness for vantage point selection. If src is nil
-// global rand package functions are used. Points in p must not be infinitely
-// distant.
+// global rand package functions are used. Distances between points in p must be
+// finite. New returns a non-nil error if it finds a distance that is not.
 func New(p []Comparable, effort int, src rand.Source) (t *Tree, err error) {
 	var intn func(int) int
 	var shuf func(n int, swap func(i, j int))
@@ -81,9 +81,9 @@ func New(p []Comparable, effort int, src rand.Source) (t *Tree, err error) {
 	defer func() {
 		switch r := recover(); r {
 		case nil:
-		case pointAtInfinity:
+		case pointAtInfinity, distanceIsNaN:
 			t = nil
-			err = pointAtInfinity
+			err = r.(error)
 		default:
 			panic(r)
 		}
@@ -96,7 +96,10 @@ func New(p []Comparable, effort int, src rand.Source) (t *Tree, err error) {
 	return t, nil
 }
 
-var pointAtInfinity = errors.New("vptree: point at infinity")
+var (
+	pointAtInfinity = errors.New("vptree: point at infinity")
+	distanceIsNaN   = errors.New("vptree: distance is NaN")
+)
 
 // builder performs vp-tree construction as described for the simple vp-tree
 // algorithm in http://pnylab.com/papers/vptree/vptree.pdf.
@@ -113,39 +116,45 @@ func (b *builder) build(s []Comparable, effort int) *Node {
 		}
 		return &Node{Point: s[0]}
 	}
-	n := Node{Point: b.selectVantage(s, effort)}
-	radius, closer, further := b.partition(n.Point, s)
+	// Hold the vantage point at the start of s so that it is not
+	// confused with other points that are at zero distance from it.
+	v := b.selectVantage(s, effort)
+	s[0], s[v] = s[v], s[0]
+	n := Node{Point: s[0]}
+	radius, closer, further := b.partition(s)
 	n.Radius = radius
 	n.Closer = b.build(closer, effort)
 	n.Further = b.build(further, effort)
 	return &n
 }
 
-func (b *builder) selectVantage(s []Comparable, effort int) Comparable {
+// selectVantage returns the index in s of the chosen vantage point. The order
+// of elements in s may be altered.
+func (b *builder) selectVantage(s []Comparable, effort int) int {
 	if effort <= 1 {
-		return s[b.intn(len(s))]
+		return b.intn(len(s))
 	}
 	if effort > len(s) {
 		effort = len(s)
 	}
-	var best Comparable
+	best := -1
 	bestVar := -1.0
 	b.work = b.work[:effort]
 	choices := b.random(effort, s)
-	for _, p := range choices {
-		for i, q := range choices {
-			d := p.Distance(q)
-			if math.IsInf(d, 0) {
-				panic(pointAtInfinity)
+	for i, p := range choices {
+		for j, q := range choices {
+			if i == j {
+				b.work[j] = 0
+				continue
 			}
-			b.work[i] = d
+			b.work[j] = distance(p, q)
 		}
 		variance := stat.Variance(b.work, nil)
 		if variance > bestVar {
-			best, bestVar = p, variance
+			best, bestVar = i, variance
 		}
 	}
-	if best == nil {
+	if best == -1 {
 		// This should never be reached.
 		panic("vptree: could not find vantage point")
 	}
@@ -160,16 +169,15 @@ func (b *builder) random(n int, s []Comparable) []Comparable {
 	return s[:n]
 }
 
-func (b *builder) partition(v Comparable, s []Comparable) (radius float64, closer, further []Comparable) {
+// partition partitions the elements of s after the first by their distance from
+// the first, which is the vantage point. The length of s must be at least two.
+func (b *builder) partition(s []Comparable) (radius float64, closer, further []Comparable) {
 	b.work = b.work[:len(s)]
-	for i, p := range s {
-		d := v.Distance(p)
-		if math.IsInf(d, 0) {
-			panic(pointAtInfinity)
-		}
-		b.work[i] = d
+	b.work[0] = 0
+	for i, p := range s[1:] {
+		b.work[i+1] = distance(s[0], p)
 	}
-	sort.Sort(byDist{dists: b.work, points: s})
+	sort.Sort(byDist{dists: b.work[1:], points: s[1:]})
 
 	// Note that this does not conform exactly to the description
 	// in the paper which specifies d(p, s) < mu for L; in cases
@@ -181,12 +189,22 @@ func (b *builder) partition(v Comparable, s []Comparable) (radius float64, close
 	// performance of the algorithm.
 	radius = b.work[len(b.work)/2]
 
-	if len(b.work) > 1 {
-		// Remove vantage if it is present.
-		closer = s[1 : len(b.work)/2]
-	}
+	closer = s[1 : len(b.work)/2]
 	further = s[len(b.work)/2:]
 	return radius, closer, further
+}
+
+// distance returns the distance between p and q. It panics with pointAtInfinity
+// or distanceIsNaN if the distance is not finite.
+func distance(p, q Comparable) float64 {
+	d := p.Distance(q)
+	if math.IsInf(d, 0) {
+		panic(pointAtInfinity)
+	}
+	if math.IsNaN(d) {
+		panic(distanceIsNaN)
+	}
+	return d
 }
 
 type byDist struct {
@@ -243,7 +261,9 @@ func (n *Node) search(q Comparable, dist float64) (*Node, float64) {
 		if fd < dist {
 			bn, dist = fn, fd
 		}
-		if d-dist <= n.Radius {
+		if d-dist <= n.Radius || math.IsInf(d, 1) {
+			// An infinite distance does not bound the distance
+			// to closer points, since it may be due to overflow.
 			cn, cd := n.Closer.search(q, dist)
 			if cd < dist {
 				bn, dist = cn, cd
@@ -363,7 +383,8 @@ func (n *Node) searchSet(q Comparable, k Keeper) {
 		}
 	} else {
 		n.Further.searchSet(q, k)
-		if d-k.Max().Dist <= n.Radius {
+		if d-k.Max().Dist <= n.Radius || math.IsInf(d, 1) {
+			// See comment in search.
 			n.Closer.searchSet(q, k)
 		}
 	}

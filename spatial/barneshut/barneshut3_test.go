@@ -460,6 +460,79 @@ func TestVolumeForceOn(t *testing.T) {
 	}
 }
 
+func TestVolumeForceOnMasses(t *testing.T) {
+	const (
+		size = 1000
+		tol  = 1e-10
+	)
+	rnd := rand.New(rand.NewPCG(1, 1))
+	particles := make([]Particle3, 100)
+	for i := range particles {
+		particles[i] = particle3{x: size * rnd.Float64(), y: size * rnd.Float64(), z: size * rnd.Float64(), m: 1 + 9*rnd.Float64()}
+	}
+	volume, err := NewVolume(particles)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for i, p := range particles {
+		// A tiny non-zero theta walks the tree without approximation.
+		got := volume.ForceOn(p, 1e-12, Gravity3)
+		want := volume.ForceOn(p, 0, Gravity3)
+		if r3.Norm(r3.Sub(got, want)) > tol*r3.Norm(want) {
+			t.Errorf("unexpected force on particle %d: got:%v want:%v", i, got, want)
+		}
+	}
+}
+
+func TestVolumeForceOnSelf(t *testing.T) {
+	const n = 100
+	rnd := rand.New(rand.NewPCG(1, 1))
+	line := make([]Particle3, n)
+	cloud := make([]Particle3, n)
+	for i := range line {
+		line[i] = particle3{x: 1e-3 * rnd.Float64(), m: 1}
+		cloud[i] = particle3{x: rnd.Float64(), y: rnd.Float64(), z: rnd.Float64(), m: 1}
+	}
+	// An outlier is far from the center of mass of
+	// the collection while being within its bounds.
+	line[0] = particle3{x: 1, m: 1}
+
+	for _, test := range []struct {
+		name      string
+		particles []Particle3
+	}{
+		{name: "line", particles: line},
+		{name: "cloud", particles: cloud},
+	} {
+		volume, err := NewVolume(test.particles)
+		if err != nil {
+			t.Errorf("unexpected error for %s: %v", test.name, err)
+			continue
+		}
+		for _, theta := range []float64{0, 0.3, 0.5, 0.9, 1.5, 10} {
+			for i, p := range test.particles {
+				var self int
+				var mass float64
+				volume.ForceOn(p, theta, func(p1, p2 Particle3, _, m2 float64, _ r3.Vec) r3.Vec {
+					if p1 == p2 {
+						self++
+					}
+					mass += m2
+					return r3.Vec{}
+				})
+				if self != 1 {
+					t.Errorf("unexpected number of identified self interactions for %s particle %d with theta=%v: got:%d want:1",
+						test.name, i, theta, self)
+				}
+				if mass != n {
+					t.Errorf("unexpected total mass for %s particle %d with theta=%v: got:%v want:%v",
+						test.name, i, theta, mass, n)
+				}
+			}
+		}
+	}
+}
+
 var (
 	fv3sink    r3.Vec
 	volumeSink *Volume

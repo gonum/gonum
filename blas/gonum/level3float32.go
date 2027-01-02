@@ -83,6 +83,12 @@ func (Implementation) Strsm(s blas.Side, ul blas.Uplo, tA blas.Transpose, d blas
 	}
 	nonUnit := d == blas.NonUnit
 	if s == blas.Left {
+		// Forming the reciprocal first can overflow even when the quotient is finite.
+		divide := func(row []float32, diag float32) {
+			for j := range row {
+				row[j] /= diag
+			}
+		}
 		if tA == blas.NoTrans {
 			if ul == blas.Upper {
 				for i := m - 1; i >= 0; i-- {
@@ -97,8 +103,7 @@ func (Implementation) Strsm(s blas.Side, ul blas.Uplo, tA blas.Transpose, d blas
 						}
 					}
 					if nonUnit {
-						tmp := 1 / a[i*lda+i]
-						f32.ScalUnitary(tmp, btmp)
+						divide(btmp, a[i*lda+i])
 					}
 				}
 				return
@@ -114,8 +119,7 @@ func (Implementation) Strsm(s blas.Side, ul blas.Uplo, tA blas.Transpose, d blas
 					}
 				}
 				if nonUnit {
-					tmp := 1 / a[i*lda+i]
-					f32.ScalUnitary(tmp, btmp)
+					divide(btmp, a[i*lda+i])
 				}
 			}
 			return
@@ -125,8 +129,7 @@ func (Implementation) Strsm(s blas.Side, ul blas.Uplo, tA blas.Transpose, d blas
 			for k := 0; k < m; k++ {
 				btmpk := b[k*ldb : k*ldb+n]
 				if nonUnit {
-					tmp := 1 / a[k*lda+k]
-					f32.ScalUnitary(tmp, btmpk)
+					divide(btmpk, a[k*lda+k])
 				}
 				for ia, va := range a[k*lda+k+1 : k*lda+m] {
 					if va != 0 {
@@ -143,8 +146,7 @@ func (Implementation) Strsm(s blas.Side, ul blas.Uplo, tA blas.Transpose, d blas
 		for k := m - 1; k >= 0; k-- {
 			btmpk := b[k*ldb : k*ldb+n]
 			if nonUnit {
-				tmp := 1 / a[k*lda+k]
-				f32.ScalUnitary(tmp, btmpk)
+				divide(btmpk, a[k*lda+k])
 			}
 			for i, va := range a[k*lda : k*lda+k] {
 				if va != 0 {
